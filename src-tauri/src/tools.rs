@@ -23,7 +23,7 @@ pub fn tool_defs(_cfg: &AppConfig, caps: &ModelCaps) -> Vec<Value> {
     if !caps.tools {
         return Vec::new();
     }
-    let mut defs = vec![
+    let defs = vec![
         json!({
             "type": "function",
             "function": {
@@ -290,7 +290,7 @@ fn open_url(url: &str) -> Result<(), String> {
             .collect();
         unsafe {
             let result = ShellExecuteW(
-                HWND(0),
+                HWND::default(),
                 PCWSTR(verb.as_ptr()),
                 PCWSTR(wide.as_ptr()),
                 PCWSTR::null(),
