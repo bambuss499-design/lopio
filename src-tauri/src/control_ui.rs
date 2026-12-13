@@ -215,10 +215,10 @@ impl Drop for Dib {
 
 unsafe fn ulw(hwnd: HWND, dib: &Dib, x: i32, y: i32) {
     let blend = BLENDFUNCTION {
-        BlendOp: AC_SRC_OVER,
+        BlendOp: AC_SRC_OVER as u8,   // AC_SRC_OVER = 0
         BlendFlags: 0,
         SourceConstantAlpha: 255,
-        AlphaFormat: AC_SRC_ALPHA,
+        AlphaFormat: AC_SRC_ALPHA as u8, // AC_SRC_ALPHA = 1
     };
     let pos = POINT { x, y };
     let size = SIZE { cx: dib.w, cy: dib.h };
