@@ -78,6 +78,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const jobs: Promise<UnlistenFn>[] = [];
     jobs.push(
+      on("history", (p) => setMessages(p.messages)),
       on("state", (p) => setAssistantState(p.state)),
       on("audio_level", (p) => {
         if (p.source === "mic") setMicLevel(p.level);

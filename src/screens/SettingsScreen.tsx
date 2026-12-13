@@ -5,7 +5,7 @@ import { Modal, Toggle } from "../components/Ui";
 import { api, on } from "../lib/ipc";
 import type { ModelInfo, SttModelSize, VoiceInfo, WebAccess } from "../lib/types";
 
-type Tab = "general" | "models" | "voice" | "permissions" | "mic" | "actions" | "about";
+export type Tab = "general" | "models" | "voice" | "permissions" | "mic" | "actions" | "about";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "general", label: "General" },
@@ -17,8 +17,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "about", label: "About" },
 ];
 
-export function SettingsScreen({ onBack }: { onBack: () => void }) {
-  const [tab, setTab] = useState<Tab>("general");
+export function SettingsScreen({
+  onBack,
+  initialTab = "general",
+}: {
+  onBack: () => void;
+  initialTab?: Tab;
+}) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const app = useApp();
 
   return (

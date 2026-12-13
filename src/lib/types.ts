@@ -120,6 +120,7 @@ export interface MicDevice {
 
 /** Events pushed from Rust (Tauri event names on the right). */
 export interface LopioEvents {
+  history: { messages: ChatMessage[] };
   state: { state: AssistantState };
   audio_level: { level: number; source: "mic" | "tts" };
   assistant_delta: { text: string };

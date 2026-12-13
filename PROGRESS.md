@@ -37,11 +37,20 @@ Read this file first when the user says "continue".
       UI (drag handle, orb, last reply, input, mute/stop/expand,
       hide-from-capture toggle). `npm run build` (tsc + vite) green.
 
+- [x] Step 3 (part 1) — UNSLOP: cloned heydamir/unslop, read SKILL.md and the
+      reference files (signs, tokens, visuals, refs, effects; rtl/cjk not
+      applicable), built the dev-only screenshot harness (mock backend,
+      `scripts/screenshot.mjs`, headless Chromium via @sparticuz/chromium),
+      snapshotted all 15 screens into `unslop-snapshots/`, wrote the audit
+      (37 signs) and the five-line direction in `UNSOLOP.md`.
+      **STOPPED for the user's OK before editing, per the unslop process.**
+
 ## Next
 
-- Step 3 — UNSLOP: clone heydamir/unslop, snapshot the screens, audit every
-  slop sign, write the direction, STOP and show the user both, wait for OK,
-  then run the nine passes in order.
+- Step 3 (part 2) — after the user approves the direction: run the nine unslop
+  passes in order (spacing, color, icons, copy, type, layout, details, visuals,
+  motion), re-snapshot, run the checklist, report per-pass changes.
+- Step 4 — xKiro, text chat, system prompt, honesty checks, name filter.
 
 ## Broken / blocked
 
@@ -49,4 +58,4 @@ Read this file first when the user says "continue".
 
 ## Open questions for the user
 
-- (none)
+- Unslop direction awaiting OK — see `UNSOLOP.md` (audit + five direction lines).
