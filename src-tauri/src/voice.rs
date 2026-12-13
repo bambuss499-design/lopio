@@ -4,6 +4,7 @@
 
 use crate::store::LopioState;
 use crate::xkiro;
+use rodio::Source;
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -69,11 +70,11 @@ impl Player {
                         }
                         PlayCmd::Speak(bytes) => {
                             let cursor = std::io::Cursor::new(bytes);
-                            let mut decoder = match rodio::Decoder::new(cursor) {
+                            let decoder = match rodio::Decoder::new(cursor) {
                                 Ok(d) => d,
                                 Err(_) => continue,
                             };
-                            let channels = decoder.channels().count() as u16;
+                            let channels = decoder.channels();
                             let sample_rate = decoder.sample_rate();
                             let samples: Vec<f32> = decoder.convert_samples::<f32>().collect();
                             if samples.is_empty() {
