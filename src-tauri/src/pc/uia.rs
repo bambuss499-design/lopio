@@ -12,7 +12,7 @@ use windows::Win32::UI::Accessibility::{
 const MAX_NODES: usize = 220;
 const MAX_DEPTH: usize = 10;
 
-fn control_type_name(ct: u32) -> &'static str {
+fn control_type_name(ct: i32) -> &'static str {
     match ct {
         50000 => "Button",
         50001 => "Calendar",
