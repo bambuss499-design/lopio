@@ -78,7 +78,7 @@ unsafe fn walk(
     let w = rect.right - rect.left;
     let h = rect.bottom - rect.top;
     let interesting = !name.trim().is_empty()
-        || matches!(ct, 50000 | 50002 | 50003 | 50004 | 50005 | 50008 | 50018 | 50019 | 50031);
+        || matches!(ct.0, 50000 | 50002 | 50003 | 50004 | 50005 | 50008 | 50018 | 50019 | 50031);
     if interesting && w > 0 && h > 0 {
         let indent = "  ".repeat(depth);
         let nm = name.replace('\n', " ").trim().to_string();
