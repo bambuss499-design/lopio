@@ -51,7 +51,11 @@ pub fn create(app: &mut App) -> tauri::Result<()> {
         }
     };
 
-    let window = WebviewWindowBuilder::new(app, "overlay", "overlay.html")
+    let window = WebviewWindowBuilder::new(
+        app,
+        "overlay",
+        tauri::WebviewUrl::App("overlay.html".into()),
+    )
         .title("Lopio")
         .position(tauri::PhysicalPosition::new(px, py))
         .inner_size(tauri::LogicalSize::new(OVERLAY_W, OVERLAY_H))
