@@ -27,7 +27,7 @@ fn mouse_input(flags: MOUSE_EVENT_FLAGS, data: i32) -> INPUT {
             mi: MOUSEINPUT {
                 dx: 0,
                 dy: 0,
-                mouseData: data,
+                mouseData: data as u32,
                 dwFlags: flags,
                 time: 0,
                 dwExtraInfo: 0,
@@ -265,7 +265,7 @@ pub fn hotkey(spec: &str) -> Result<(), String> {
 /// Type arbitrary text with unicode key events (works in any field).
 pub fn type_text(text: &str) -> Result<(), String> {
     for c in text.chars() {
-        let units: Vec<u16> = c.encode_utf16().collect();
+        let units: Vec<u16> = c.encode_utf16(&mut [0u16; 2]).collect();
         let mut inputs = Vec::with_capacity(units.len() * 2);
         for u in units {
             inputs.push(key_input(0, u, KEYEVENTF_UNICODE));
