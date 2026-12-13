@@ -6,12 +6,13 @@ use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTreeWalker,
+    UIA_CONTROLTYPE_ID,
 };
 
 const MAX_NODES: usize = 220;
 const MAX_DEPTH: usize = 10;
 
-fn control_type_name(ct: i32) -> &'static str {
+fn control_type_name(ct: u32) -> &'static str {
     match ct {
         50000 => "Button",
         50001 => "Calendar",
@@ -70,7 +71,7 @@ unsafe fn walk(
         return;
     }
     let name = element.CurrentName().map(bstr).unwrap_or_default();
-    let ct = element.CurrentControlType().unwrap_or(0);
+    let ct = element.CurrentControlType().unwrap_or(UIA_CONTROLTYPE_ID(0));
     let rect = element.CurrentBoundingRectangle().unwrap_or(RECT::default());
     let offscreen = element.CurrentIsOffscreen().unwrap_or(BOOL(0)).as_bool();
 
@@ -83,7 +84,7 @@ unsafe fn walk(
         let nm = name.replace('\n', " ").trim().to_string();
         out.push_str(&format!(
             "{indent}[{}] {} ({}x{} at {},{}){}\n",
-            control_type_name(ct),
+            control_type_name(ct.0),
             if nm.is_empty() { "—" } else { &nm },
             w,
             h,
