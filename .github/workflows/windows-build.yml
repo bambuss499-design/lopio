@@ -20,10 +20,16 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+      - name: Cache Rust deps (restore)
+        uses: actions/cache@v4
         with:
-          workspaces: src-tauri
+          path: |
+            src-tauri/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-win-${{ github.sha }}
+          restore-keys: |
+            cargo-win-
 
       - name: Node toolchain
         uses: actions/setup-node@v7
@@ -55,6 +61,16 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit $status
+
+      - name: Cache Rust deps (save)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            src-tauri/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-win-${{ github.sha }}
 
       - name: Build Windows installer
         shell: bash
