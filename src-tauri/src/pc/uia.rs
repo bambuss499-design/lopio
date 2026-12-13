@@ -99,7 +99,7 @@ unsafe fn walk(
     if let Ok(child) = walker.GetFirstChildElement(element) {
         walk(walker, &child, depth + 1, out, nodes);
     }
-    let mut sibling = element;
+    let mut sibling = element.clone();
     while let Ok(next) = walker.GetNextSiblingElement(&sibling) {
         if *nodes >= MAX_NODES {
             break;
