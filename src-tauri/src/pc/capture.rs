@@ -6,11 +6,13 @@ use base64::Engine;
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteObject, EnumDisplayMonitors,
-    GetDC, GetDIBits, GetMonitorInfo, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER,
-    BI_RGB, DIB_RGB_COLORS, HBITMAP, HGDIOBJ, HDC, HMONITOR, MONITORINFO, MONITORENUMPROC,
-    MONITORINFOF_PRIMARY, SRCCOPY,
+    GetDC, GetDIBits, GetMonitorInfoW, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER,
+    BI_RGB, DIB_RGB_COLORS, HBITMAP, HGDIOBJ, HDC, HMONITOR, MONITORINFO, MONITORENUMPROC, SRCCOPY,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetSystemMetrics, MONITORINFOF_PRIMARY, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+};
 
 #[derive(Clone, Debug)]
 pub struct MonitorInfo {
@@ -35,7 +37,7 @@ unsafe extern "system" fn monitor_proc(
         rcWork: RECT::default(),
         dwFlags: 0,
     };
-    if GetMonitorInfo(hmon, &mut info).as_bool() {
+    if GetMonitorInfoW(hmon, &mut info).as_bool() {
         let r = info.rcMonitor;
         list.push(MonitorInfo {
             index: list.len() as u32,
