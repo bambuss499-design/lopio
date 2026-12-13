@@ -57,9 +57,8 @@ pub fn create(app: &mut App) -> tauri::Result<()> {
         tauri::WebviewUrl::App("overlay.html".into()),
     )
         .title("Lopio")
-        .position(tauri::PhysicalPosition::new(px, py))
-        .inner_size(tauri::LogicalSize::new(OVERLAY_W, OVERLAY_H))
-        .min_inner_size(tauri::LogicalSize::new(280.0, 180.0))
+        .inner_size(OVERLAY_W, OVERLAY_H)
+        .min_inner_size(280.0, 180.0)
         .transparent(true)
         .decorations(false)
         .resizable(true)
@@ -77,6 +76,10 @@ pub fn create(app: &mut App) -> tauri::Result<()> {
             save_position(&handle, pos.x, pos.y);
         }
     });
+
+    // Restore the exact physical position (set_position takes an explicit
+    // physical point, avoiding logical/physical ambiguity).
+    let _ = window.set_position(tauri::PhysicalPosition::new(px, py));
 
     if cfg.overlay.visible {
         let _ = window.show();
