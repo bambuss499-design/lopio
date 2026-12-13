@@ -218,7 +218,8 @@ pub fn switch_window(title: &str) -> Result<String, String> {
                     SendInput(&[alt_up], std::mem::size_of::<INPUT>() as i32);
                 }
             }
-            return Ok(format!("Switched to window “{title_of(*hwnd)}”"));
+            let final_title = title_of(*hwnd);
+            return Ok(format!("Switched to window “{final_title}”"));
         }
     }
     Err(format!("No visible window matches “{title}”"))
