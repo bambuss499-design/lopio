@@ -427,13 +427,14 @@ pub async fn preview_voice(app: AppHandle, voice_id: String) -> Value {
 
 #[tauri::command]
 pub async fn mic_test_start(app: AppHandle) -> Value {
-    let state = state_of(&app);
     if let Err(e) = ensure_model(&app).await {
         return json!({ "ok": false, "error": e });
     }
+    let state = state_of(&app);
     state.voice.lock().unwrap().halt();
     let lang = language_setting(&state);
-    match state.stt.lock().unwrap().start(None, lang, false, None) {
+    let result = state.stt.lock().unwrap().start(None, lang, false, None);
+    match result {
         Ok(()) => json!({ "ok": true }),
         Err(e) => json!({ "ok": false, "error": e }),
     }
@@ -452,7 +453,8 @@ fn language_setting(state: &LopioState) -> Option<String> {
 pub async fn mic_test_stop(app: AppHandle) -> Value {
     let state = state_of(&app);
     let (tx, rx) = tokio::sync::oneshot::channel::<String>();
-    if let Err(e) = state.stt.lock().unwrap().stop(Some(tx)) {
+    let result = state.stt.lock().unwrap().stop(Some(tx));
+    if let Err(e) = result {
         return json!({ "ok": false, "error": e });
     }
     match tokio::time::timeout(Duration::from_secs(30), rx).await {
@@ -496,10 +498,10 @@ pub async fn stt_download(app: AppHandle, size: String) -> Value {
 
 #[tauri::command]
 pub async fn start_listening(app: AppHandle, kind: String) -> Value {
-    let state = state_of(&app);
     if let Err(e) = ensure_model(&app).await {
         return json!({ "ok": false, "error": e });
     }
+    let state = state_of(&app);
     let (wake, lang, auto_stop) = {
         let cfg = state.config.lock().unwrap();
         let wake = if cfg.wake_phrase && kind == "handsfree" {
@@ -516,7 +518,8 @@ pub async fn start_listening(app: AppHandle, kind: String) -> Value {
     };
     // Barge-in: stop any reply that is still being spoken.
     state.voice.lock().unwrap().halt();
-    match state.stt.lock().unwrap().start(wake, lang, auto_stop, None) {
+    let result = state.stt.lock().unwrap().start(wake, lang, auto_stop, None);
+    match result {
         Ok(()) => json!({ "ok": true }),
         Err(e) => json!({ "ok": false, "error": e }),
     }
@@ -525,7 +528,8 @@ pub async fn start_listening(app: AppHandle, kind: String) -> Value {
 #[tauri::command]
 pub async fn stop_listening(app: AppHandle) -> Value {
     let state = state_of(&app);
-    match state.stt.lock().unwrap().stop(None) {
+    let result = state.stt.lock().unwrap().stop(None);
+    match result {
         Ok(()) => json!({ "ok": true }),
         Err(e) => json!({ "ok": false, "error": e }),
     }
