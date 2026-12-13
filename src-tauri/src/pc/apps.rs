@@ -159,30 +159,27 @@ fn title_of(hwnd: HWND) -> String {
     }
 }
 
+unsafe extern "system" fn enum_windows_proc(hwnd: HWND, data: LPARAM) -> BOOL {
+    if !IsWindowVisible(hwnd).as_bool() {
+        return BOOL(1);
+    }
+    let list = &mut *(data.0 as *mut Vec<HWND>);
+    let mut buf = [0u16; 512];
+    let n = GetWindowTextW(hwnd, &mut buf);
+    let t = String::from_utf16_lossy(&buf[..n as usize]);
+    if !t.trim().is_empty() {
+        list.push(hwnd);
+    }
+    BOOL(1)
+}
+
 /// Bring the first visible window whose title contains `title` to the front.
 pub fn switch_window(title: &str) -> Result<String, String> {
     let needle = title.to_lowercase();
     let mut found: Vec<HWND> = Vec::new();
     unsafe {
         let ctx: *mut Vec<HWND> = &mut found;
-        let cb = Some(
-            unsafe extern "system" fn(hwnd: HWND, data: LPARAM) -> BOOL {
-                if !IsWindowVisible(hwnd).as_bool() {
-                    return BOOL(1);
-                }
-                let list = &mut *(data.0 as *mut Vec<HWND>);
-                let t = {
-                    let mut buf = [0u16; 512];
-                    let n = GetWindowTextW(hwnd, &mut buf);
-                    String::from_utf16_lossy(&buf[..n as usize])
-                };
-                if !t.trim().is_empty() {
-                    list.push(hwnd);
-                }
-                BOOL(1)
-            },
-        );
-        EnumWindows(cb, LPARAM(ctx as isize));
+        EnumWindows(Some(enum_windows_proc), LPARAM(ctx as isize));
     }
 
     for hwnd in &found {

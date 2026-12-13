@@ -22,38 +22,38 @@ pub struct MonitorInfo {
     pub primary: bool,
 }
 
+unsafe extern "system" fn monitor_proc(
+    hmon: HMONITOR,
+    _hdc: HDC,
+    _rect: *mut RECT,
+    data: LPARAM,
+) -> BOOL {
+    let list = &mut *(data.0 as *mut Vec<MonitorInfo>);
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        rcMonitor: RECT::default(),
+        rcWork: RECT::default(),
+        dwFlags: 0,
+    };
+    if GetMonitorInfo(hmon, &mut info).as_bool() {
+        let r = info.rcMonitor;
+        list.push(MonitorInfo {
+            index: list.len() as u32,
+            x: r.left,
+            y: r.top,
+            width: r.right - r.left,
+            height: r.bottom - r.top,
+            primary: info.dwFlags & MONITORINFOF_PRIMARY != 0,
+        });
+    }
+    BOOL(1)
+}
+
 pub fn monitors() -> Vec<MonitorInfo> {
     let mut out: Vec<MonitorInfo> = Vec::new();
     unsafe {
         let ctx: *mut Vec<MonitorInfo> = &mut out;
-        let cb: MONITORENUMPROC = Some(
-            unsafe extern "system" fn(
-                hmon: HMONITOR,
-                _hdc: HDC,
-                _rect: *mut RECT,
-                data: LPARAM,
-            ) -> BOOL {
-                let list = &mut *(data.0 as *mut Vec<MonitorInfo>);
-                let mut info = MONITORINFO {
-                    cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-                    rcMonitor: RECT::default(),
-                    rcWork: RECT::default(),
-                    dwFlags: 0,
-                };
-                if GetMonitorInfo(hmon, &mut info).as_bool() {
-                    let r = info.rcMonitor;
-                    list.push(MonitorInfo {
-                        index: list.len() as u32,
-                        x: r.left,
-                        y: r.top,
-                        width: r.right - r.left,
-                        height: r.bottom - r.top,
-                        primary: info.dwFlags & MONITORINFOF_PRIMARY != 0,
-                    });
-                }
-                BOOL(1)
-            },
-        );
+        let cb: MONITORENUMPROC = Some(monitor_proc);
         EnumDisplayMonitors(HDC::default(), None, cb, LPARAM(ctx as isize));
     }
     out
