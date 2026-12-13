@@ -12,22 +12,24 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, POINT, RECT, SIZE};
+use windows::Win32::Foundation::{
+    BOOL, COLORREF, HINSTANCE, HWND, LPARAM, POINT, RECT, SIZE, WPARAM,
+};
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleDC, CreateDIBSection, DeleteObject, DrawTextW, SelectObject, SetBkMode,
-    SetTextColor, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
-    HFONT, HGDIOBJ, HDC, TRANSPARENT,
+    CreateCompatibleDC, CreateDIBSection, DeleteObject, DrawTextW, DT_LEFT, DT_SINGLELINE,
+    DT_VCENTER, SelectObject, SetBkMode, SetTextColor, AC_SRC_ALPHA, AC_SRC_OVER,
+    BLENDFUNCTION, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HFONT,
+    HGDIOBJ, HDC, TRANSPARENT,
 };
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, GetCursorPos, LoadCursorW, PeekMessageW, RegisterClassExW,
-    ShowWindow, UpdateLayeredWindow, MSG, PWCHAR, SW_HIDE, SW_SHOWNOACTIVATE, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE,
+    CreateWindowExW, DefWindowProcW, GetCursorPos, IDC_ARROW, LoadCursorW, PeekMessageW,
+    RegisterClassExW, ShowCursor, ShowWindow, UpdateLayeredWindow, HMENU, MSG,
+    PEEK_MESSAGE_REMOVE_TYPE, PM_REMOVE, SW_HIDE, SW_SHOWNOACTIVATE, ULW_ALPHA,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
-
-use windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, ULW_ALPHA};
 
 // ---------------------------------------------------------------------------
 // Shared globals
@@ -100,20 +102,12 @@ unsafe extern "system" fn wnd_proc(
 fn register_class(name: &str) {
     let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
     unsafe {
-        let mut wc = WNDCLASSEXW {
-            cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
-            style: Default::default(),
-            lpfnWndProc: Some(wnd_proc),
-            cbClsExtra: 0,
-            cbWndExtra: 0,
-            hInstance: GetModuleHandleW(PCWSTR::null()).unwrap_or_default(),
-            hIcon: Default::default(),
-            hIconSm: Default::default(),
-            hCursor: LoadCursorW(None, windows::Win32::UI::WindowsAndMessaging::IDC_ARROW),
-            hbrBackground: Default::default(),
-            lpszMenuName: PCWSTR::null(),
-            lpszClassName: PCWSTR(wide.as_ptr()),
-        };
+        let mut wc: WNDCLASSEXW = std::mem::zeroed();
+        wc.cbSize = std::mem::size_of::<WNDCLASSEXW>() as u32;
+        wc.lpfnWndProc = Some(wnd_proc);
+        wc.hInstance = GetModuleHandleW(PCWSTR::null()).unwrap_or_default();
+        wc.hCursor = LoadCursorW(HINSTANCE::default(), IDC_ARROW).unwrap_or_default();
+        wc.lpszClassName = PCWSTR(wide.as_ptr());
         let _ = RegisterClassExW(&wc);
     }
 }
@@ -135,8 +129,8 @@ fn create_layered_window(class: &str, w: i32, h: i32) -> Result<HWND, String> {
             0,
             w,
             h,
-            None,
-            None,
+            HWND::default(),
+            HMENU::default(),
             GetModuleHandleW(PCWSTR::null()).unwrap_or_default(),
             None,
         )
@@ -227,7 +221,7 @@ unsafe fn ulw(hwnd: HWND, dib: &Dib, x: i32, y: i32) {
     let src = POINT { x: 0, y: 0 };
     let _ = UpdateLayeredWindow(
         hwnd,
-        None,
+        HDC::default(),
         Some(&pos),
         Some(&size),
         dib.mem,
@@ -322,7 +316,9 @@ fn glow_thread(rx: Receiver<UiCmd>) {
 fn pump() {
     unsafe {
         let mut msg = MSG::default();
-        while PeekMessageW(&mut msg, None, 0, 0, windows::Win32::UI::WindowsAndMessaging::PM_REMOVE).as_bool() {
+        while PeekMessageW(&mut msg, HWND::default(), 0, 0, PEEK_MESSAGE_REMOVE_TYPE(PM_REMOVE.0))
+            .as_bool()
+        {
             let _ = DefWindowProcW(msg.hwnd, msg.message, msg.wParam, msg.lParam);
         }
     }
@@ -433,14 +429,13 @@ unsafe fn draw_cursor_base(dib: &Dib, name: &str) {
             }
         }
     }
-    let _ = in_x_unused();
 
     // GDI text on top (writes opaque color, alpha stays 0 → fix below).
     let font = create_tag_font();
     let old_font = SelectObject(mem, HGDIOBJ(font.0));
     SetBkMode(mem, TRANSPARENT);
     SetTextColor(mem, rgb(230, 236, 255));
-    DrawTextW(mem, &mut { text.clone() }, &mut rect, DT_LEFT_FLAG | DT_VCENTER_FLAG | DT_SINGLELINE_FLAG);
+    DrawTextW(mem, &mut text, &mut rect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(mem, old_font);
     let _ = windows::Win32::Graphics::Gdi::DeleteObject(HGDIOBJ(font.0));
 
@@ -458,11 +453,7 @@ unsafe fn draw_cursor_base(dib: &Dib, name: &str) {
     }
 }
 
-fn in_x_unused() {}
 
-use windows::Win32::Graphics::Gdi::DT_SINGLELINE as DT_SINGLELINE_FLAG;
-use windows::Win32::Graphics::Gdi::DT_VCENTER as DT_VCENTER_FLAG;
-use windows::Win32::Graphics::Gdi::DT_LEFT as DT_LEFT_FLAG;
 
 fn create_tag_font() -> HFONT {
     unsafe {
@@ -522,7 +513,7 @@ fn cursor_thread(rx: Receiver<UiCmd>) {
                     initialized = false;
                     if !system_cursor_hidden {
                         unsafe {
-                            while windows::Win32::UI::WindowsAndMessaging::ShowCursor(0) >= 0 {}
+                            while ShowCursor(BOOL(0)) >= 0 {}
                         }
                         system_cursor_hidden = true;
                     }
@@ -534,7 +525,7 @@ fn cursor_thread(rx: Receiver<UiCmd>) {
                     }
                     if system_cursor_hidden {
                         unsafe {
-                            while windows::Win32::UI::WindowsAndMessaging::ShowCursor(1) < 0 {}
+                            while ShowCursor(BOOL(1)) < 0 {}
                         }
                         system_cursor_hidden = false;
                     }
