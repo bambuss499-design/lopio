@@ -5,7 +5,9 @@ mod credentials;
 mod honesty;
 mod name_filter;
 mod prompt;
+mod stt;
 mod store;
+mod voice;
 mod tools;
 mod xkiro;
 
