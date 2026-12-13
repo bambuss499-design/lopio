@@ -46,6 +46,7 @@ jobs:
       - name: Rust tests (unit tests, e.g. name filter)
         shell: bash
         run: |
+          set +e
           set -o pipefail
           cargo test --manifest-path src-tauri/Cargo.toml --release 2>&1 | tee cargo-test.log
           status=${PIPESTATUS[0]}
@@ -75,6 +76,7 @@ jobs:
       - name: Build Windows installer
         shell: bash
         run: |
+          set +e
           set -o pipefail
           npx tauri build 2>&1 | tee cargo-build.log
           status=${PIPESTATUS[0]}
