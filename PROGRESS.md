@@ -45,12 +45,15 @@ Read this file first when the user says "continue".
       (37 signs) and the five-line direction in `UNSOLOP.md`.
       **STOPPED for the user's OK before editing, per the unslop process.**
 
+- [x] Step 3 (part 2) — user approved ("you do you"); ran all nine passes in
+      order across the whole UI, re-shot all 15 snapshots, re-ran the checklist
+      (every audit item verified), wrote the per-pass report at the end of
+      `UNSOLOP.md`. `npm run build` green.
+
 ## Next
 
-- Step 3 (part 2) — after the user approves the direction: run the nine unslop
-  passes in order (spacing, color, icons, copy, type, layout, details, visuals,
-  motion), re-snapshot, run the checklist, report per-pass changes.
-- Step 4 — xKiro, text chat, system prompt, honesty checks, name filter.
+- Step 4 — xKiro client, text chat streaming, built-in system prompt, honesty
+  checks, name filter (+ unit tests in CI).
 
 ## Broken / blocked
 

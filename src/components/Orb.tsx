@@ -9,9 +9,11 @@ const STATES: Record<AssistantState, string> = {
 };
 
 /**
- * The central circle. Visualises real audio levels from the microphone and
- * from the TTS playback (events pushed by Rust), with four clearly distinct
- * states: idle, listening, thinking, speaking.
+ * The central circle — the one bright element on every screen.
+ * Ring and core are driven by real audio levels (mic or TTS playback) with
+ * four distinct states. Status text sits below the circle, never on it.
+ * No decorative looping motion: idle is static, thinking spins because it
+ * reports state, listening/speaking move because the data moves.
  */
 export function Orb({
   state,
@@ -19,12 +21,14 @@ export function Orb({
   ttsLevel,
   subtitle,
   size = 168,
+  caption = true,
 }: {
   state: AssistantState;
   micLevel: number;
   ttsLevel: number;
   subtitle?: string;
   size?: number;
+  caption?: boolean;
 }) {
   const [shownMic, setShownMic] = useState(0);
   const [shownTts, setShownTts] = useState(0);
@@ -35,7 +39,7 @@ export function Orb({
   targets.current.tts = ttsLevel;
 
   useEffect(() => {
-    let cur = { mic: shownMic, tts: shownTts };
+    let cur = { mic: 0, tts: 0 };
     const tick = () => {
       cur = {
         mic: cur.mic + (targets.current.mic - cur.mic) * 0.18,
@@ -47,7 +51,6 @@ export function Orb({
     };
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const level = state === "speaking" ? shownTts : shownMic;
@@ -79,61 +82,68 @@ export function Orb({
   });
 
   return (
-    <div className="orb" data-state={state} style={{ width: size, height: size }}>
-      <style>{`
-        .orb .spin { animation: orb-spin 3.2s linear infinite; transform-origin: 84px 84px; }
-        .orb .breathe { animation: orb-breathe 3.6s ease-in-out infinite; transform-origin: 84px 84px; }
-        .orb .think-dot { animation: orb-think 1.1s ease-in-out infinite; }
-        @keyframes orb-spin { to { transform: rotate(360deg); } }
-        @keyframes orb-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.045); } }
-        @keyframes orb-think { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
-      `}</style>
-      <svg viewBox="0 0 168 168">
-        <defs>
-          <radialGradient id="orbCore" cx="50%" cy="42%" r="65%">
-            <stop offset="0%" stopColor="#1d2c66" />
-            <stop offset="100%" stopColor="#0a1128" />
-          </radialGradient>
-          <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(59,130,246,0.55)" />
-            <stop offset="100%" stopColor="rgba(59,130,246,0)" />
-          </radialGradient>
-        </defs>
+    <>
+      <div className="orb" data-state={state} style={{ width: size, height: size }}>
+        <style>{`
+          .orb .spin { animation: orb-spin 3.2s linear infinite; transform-origin: 84px 84px; }
+          .orb .think-dot { animation: orb-think 1.1s ease-in-out infinite; }
+          @keyframes orb-spin { to { transform: rotate(360deg); } }
+          @keyframes orb-think { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+        `}</style>
+        <svg viewBox="0 0 168 168">
+          <defs>
+            <radialGradient id="orbCore" cx="50%" cy="42%" r="65%">
+              <stop offset="0%" stopColor="#1d2c66" />
+              <stop offset="100%" stopColor="#0a1128" />
+            </radialGradient>
+            <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(59,130,246,0.55)" />
+              <stop offset="100%" stopColor="rgba(59,130,246,0)" />
+            </radialGradient>
+          </defs>
 
-        {bars}
+          {bars}
 
-        <circle cx="84" cy="84" r="66" fill="url(#orbCore)" stroke={ringColor} strokeWidth={state === "idle" ? 2 : 3} className={state === "idle" ? "breathe" : ""} />
+          <circle
+            cx="84"
+            cy="84"
+            r="66"
+            fill="url(#orbCore)"
+            stroke={ringColor}
+            strokeWidth={state === "idle" ? 2 : 3}
+          />
 
-        {state === "thinking" && (
-          <g className="spin">
-            <circle cx="84" cy="26" r="4.5" fill="#7db1ff" />
-            <circle cx="134" cy="113" r="4" fill="#3B82F6" className="think-dot" style={{ animationDelay: "0.35s" }} />
-            <circle cx="34" cy="113" r="3.5" fill="#93c5fd" className="think-dot" style={{ animationDelay: "0.7s" }} />
-          </g>
-        )}
+          {state === "thinking" && (
+            <g className="spin">
+              <circle cx="84" cy="26" r="4.5" fill="#7db1ff" />
+              <circle cx="134" cy="113" r="4" fill="#3B82F6" className="think-dot" style={{ animationDelay: "0.35s" }} />
+              <circle cx="34" cy="113" r="3.5" fill="#93c5fd" className="think-dot" style={{ animationDelay: "0.7s" }} />
+            </g>
+          )}
 
-        {(state === "listening" || state === "speaking") && (
-          <circle cx="84" cy="84" r={66 + level * 8} fill="url(#orbGlow)" opacity={0.5 + level * 0.5} />
-        )}
+          {(state === "listening" || state === "speaking") && (
+            <circle cx="84" cy="84" r={66 + level * 8} fill="url(#orbGlow)" opacity={0.5 + level * 0.5} />
+          )}
 
-        <circle
-          cx="84"
-          cy="84"
-          r={coreR}
-          fill={state === "idle" ? "#16204a" : "#3B82F6"}
-          opacity={state === "idle" ? 0.9 : 0.25 + level * 0.55}
-          stroke={state === "idle" ? "#2b3a6e" : "#7db1ff"}
-          strokeWidth="1.5"
-        />
+          <circle
+            cx="84"
+            cy="84"
+            r={coreR}
+            fill={state === "idle" ? "#16204a" : "#3B82F6"}
+            opacity={state === "idle" ? 0.9 : 0.25 + level * 0.55}
+            stroke={state === "idle" ? "#2b3a6e" : "#7db1ff"}
+            strokeWidth="1.5"
+          />
 
-        {state === "idle" && (
-          <circle cx="84" cy="84" r="10" fill="#3B82F6" opacity="0.85" />
-        )}
-      </svg>
-      <div style={{ position: "relative", textAlign: "center" }}>
-        <div className="orb-status">{STATES[state]}</div>
-        {subtitle && <div className="orb-sub">{subtitle}</div>}
+          {state === "idle" && <circle cx="84" cy="84" r="10" fill="#3B82F6" opacity="0.85" />}
+        </svg>
       </div>
-    </div>
+      {caption && (
+        <div className="orb-caption">
+          <span className="orb-status">{STATES[state]}</span>
+          <span className="orb-sub">{subtitle ?? ""}</span>
+        </div>
+      )}
+    </>
   );
 }

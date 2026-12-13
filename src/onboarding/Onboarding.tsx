@@ -3,6 +3,7 @@ import { api } from "../lib/ipc";
 import { useApp } from "../state/AppState";
 import { Logo } from "../components/Logo";
 import type { ModelInfo, VoiceInfo } from "../lib/types";
+import { IconPlay } from "../components/icons";
 
 const STEPS = ["API key", "Model", "Name", "Personality", "Voice"];
 
@@ -118,7 +119,7 @@ function StepApiKey({ onDone }: { onDone: () => void }) {
         />
         <span className="faint">
           Checked against GET /v1/usage, then stored in Windows Credential Manager — never in
-          plain text or the repo.
+          plain text or the repo
         </span>
       </div>
       {error && <div className="error-text">{error}</div>}
@@ -182,11 +183,11 @@ function StepModel({ onDone, onBack }: { onDone: () => void; onBack: () => void 
   const visible = useMemo(() => list.filter((m) => !m.hidden), [list]);
 
   return (
-    <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
           <h3 style={{ margin: 0 }}>Choose a model</h3>
-          <div className="faint">Filtered for what your account can actually use.</div>
+          <div className="faint">Filtered for what your account can actually use</div>
         </div>
         <button className="btn" disabled={busy} onClick={() => void load(true)}>
           {busy ? "Refreshing…" : "Refresh models"}
@@ -276,7 +277,7 @@ function StepName({
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && name.trim() && void submit()}
         />
-        <span className="faint">Used everywhere — voice, overlay and replies. Default: Lopio.</span>
+        <span className="faint">Used everywhere — voice, overlay and replies. Default: Lopio</span>
       </div>
       {error && <div className="error-text">{error}</div>}
       <div className="onboard-actions">
@@ -407,8 +408,8 @@ function StepVoice({ onDone, onBack }: { onDone: () => Promise<void>; onBack: ()
       <div>
         <h3 style={{ margin: 0 }}>Voice & microphone</h3>
         <div className="faint">
-          Default voice: calm British butler in the style of JARVIS (stock voice, no actor
-          cloning).
+          Default voice: calm British butler in the style of JARVIS — stock voice, no actor
+          cloning
         </div>
       </div>
       {error && <div className="error-text">{error}</div>}
@@ -426,7 +427,9 @@ function StepVoice({ onDone, onBack }: { onDone: () => Promise<void>; onBack: ()
                 <span style={{ fontWeight: 600, display: "block" }}>{v.name}</span>
                 <span className="faint">{v.isVip ? "premium voice" : "included"}</span>
               </span>
-              <span className="chip-muted chip">{previewing === v.id ? "…" : "▶"}</span>
+              <span className="play">
+                <IconPlay />
+              </span>
             </button>
           ))}
           {voices.length === 0 && !error && <div className="faint">Loading voices…</div>}
@@ -436,7 +439,7 @@ function StepVoice({ onDone, onBack }: { onDone: () => Promise<void>; onBack: ()
       <div className="row" style={{ borderTop: "1px solid var(--line)" }}>
         <div className="row-text">
           <span className="row-title">Microphone test</span>
-          <span className="row-desc">Speak a sentence — Lopio shows what it heard.</span>
+          <span className="row-desc">Speak a sentence — Lopio shows what it heard</span>
         </div>
         <button className={`btn mic-btn ${micBusy ? "listening" : ""}`} onClick={() => void micTest()}>
           {micBusy ? "Stop" : "Test mic"}
@@ -461,7 +464,7 @@ function StepVoice({ onDone, onBack }: { onDone: () => Promise<void>; onBack: ()
         <div className="row-text">
           <span className="row-title">Offline speech model</span>
           <span className="row-desc">
-            Local Whisper ({config?.sttModelSize ?? "base"}) — downloads once, on first use.
+            Local Whisper ({config?.sttModelSize ?? "base"}) — downloads once, on first use
           </span>
         </div>
         <button className="btn" onClick={() => void download()}>

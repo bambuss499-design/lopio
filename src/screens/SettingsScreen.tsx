@@ -3,9 +3,15 @@ import { useApp } from "../state/AppState";
 import { Logo } from "../components/Logo";
 import { Modal, Toggle } from "../components/Ui";
 import { api, on } from "../lib/ipc";
+import { IconPlay, RingPip } from "../components/icons";
 import type { ModelInfo, SttModelSize, VoiceInfo, WebAccess } from "../lib/types";
 
 export type Tab = "general" | "models" | "voice" | "permissions" | "mic" | "actions" | "about";
+
+const fmtContext = (n: number) =>
+  n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : `${Math.round(n / 1000)}k`;
+
+const fmtPrice = (v: number) => (Number.isInteger(v) ? `${v}` : v.toFixed(2));
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "general", label: "General" },
@@ -151,7 +157,7 @@ function GeneralTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Wake phrase</span>
-          <span className="row-desc">Say “hey {config.name}” to start talking. Off by default.</span>
+          <span className="row-desc">Say “hey {config.name}” to start talking — off by default</span>
         </div>
         <Toggle
           on={config.wakePhrase}
@@ -163,7 +169,7 @@ function GeneralTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Hands-free listening</span>
-          <span className="row-desc">Keep the microphone open instead of push-to-talk.</span>
+          <span className="row-desc">Keep the microphone open instead of push-to-talk</span>
         </div>
         <Toggle
           on={config.handsFree}
@@ -175,11 +181,12 @@ function GeneralTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Push-to-talk key</span>
-          <span className="row-desc">Hold to talk while hands-free is off.</span>
+          <span className="row-desc">Hold to talk while hands-free is off</span>
         </div>
         <input
-          className="input"
-          style={{ width: 120 }}
+          className="input keycap"
+          style={{ width: 88 }}
+          aria-label="Push-to-talk key"
           value={config.pushToTalkKey}
           maxLength={12}
           onChange={(e) => void patchConfig({ pushToTalkKey: e.target.value.toUpperCase() })}
@@ -230,9 +237,12 @@ function ModelsTab() {
     <div className="settings-section">
       <h2>Models</h2>
       {usage && (
-        <div className="faint">
-          Account: {usage.userEmail ?? "unknown"} · plan {usage.plan ?? "pay-as-you-go"}
-          {usage.subscriptionActive ? " (active)" : ""} · wallet ${usage.walletBalanceUsd.toFixed(2)}
+        <div className="faint tabular">
+          {usage.userEmail ?? "unknown account"} ·{" "}
+          {usage.plan
+            ? `${usage.plan[0].toUpperCase()}${usage.plan.slice(1)} plan${usage.subscriptionActive ? " (active)" : ""}`
+            : "Pay-as-you-go"}
+          {" · "}${usage.walletBalanceUsd.toFixed(2)} in wallet
         </div>
       )}
       <div style={{ display: "flex", gap: 8 }}>
@@ -255,12 +265,15 @@ function ModelsTab() {
               <div className="model-name">{m.displayName}</div>
               <div className="model-meta">
                 {m.id} · {m.accessTier}
-                {m.pricing ? ` · $${m.pricing.input}/$${m.pricing.output} per 1M tokens` : ""}
-                {m.contextLength ? ` · ${(m.contextLength / 1000).toFixed(0)}k context` : ""}
+                {m.pricing
+                  ? ` · $${fmtPrice(m.pricing.input)} in / $${fmtPrice(m.pricing.output)} out per 1M`
+                  : ""}
+                {m.contextLength ? ` · ${fmtContext(m.contextLength)} context` : ""}
               </div>
             </div>
-            {m.capabilities.tools && m.capabilities.vision && <span className="chip">Can control PC</span>}
-            {config?.model === m.id && <span className="chip chip-muted">in use</span>}
+            {m.capabilities.tools && m.capabilities.vision && (
+              <span className="chip chip-accent">Can control PC</span>
+            )}
           </button>
         ))}
         {visible.length === 0 && <div className="faint">No models to show — press Refresh models.</div>}
@@ -348,7 +361,9 @@ function VoiceTab() {
                   {v.isVip ? " · premium" : ""}
                 </span>
               </span>
-              <span className="chip chip-muted">{previewing === v.id ? "…" : "▶"}</span>
+              <span className="play">
+                <IconPlay />
+              </span>
             </button>
           ))}
           {voices.length === 0 && <div className="faint">Loading voice catalogue…</div>}
@@ -374,7 +389,7 @@ function VoiceTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Mute replies</span>
-          <span className="row-desc">Show text without speaking it.</span>
+          <span className="row-desc">Show text without speaking it</span>
         </div>
         <Toggle on={config.ttsMuted} label="Mute replies" onChange={(v) => void patchConfig({ ttsMuted: v })} />
       </div>
@@ -382,7 +397,7 @@ function VoiceTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Transcription language</span>
-          <span className="row-desc">Language for speech-to-text.</span>
+          <span className="row-desc">Language for speech-to-text</span>
         </div>
         <select
           className="select"
@@ -409,7 +424,7 @@ function VoiceTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Whisper model size</span>
-          <span className="row-desc">Bigger = more accurate, slower. Downloads on first use.</span>
+          <span className="row-desc">Bigger = more accurate, slower — downloads on first use</span>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <select
@@ -457,8 +472,8 @@ function PermissionsTab() {
         <div className="row-text">
           <span className="row-title">Current level: {isFull ? "Full system access" : "Standard"}</span>
           <span className="row-desc">
-            Standard covers apps, the browser and your user folders — no system files, registry or
-            admin.
+            Standard covers apps, the browser and your user folders — no system files,
+            registry or admin
           </span>
         </div>
       </div>
@@ -467,7 +482,7 @@ function PermissionsTab() {
         <div className="row-text">
           <span className="row-title">Full system access</span>
           <span className="row-desc">
-            Also allows system files, the registry and elevated actions. Off by default.
+            Also allows system files, the registry and elevated actions — off by default
           </span>
         </div>
         <Toggle
@@ -499,7 +514,7 @@ function PermissionsTab() {
         <div className="row-text">
           <span className="row-title">Web lookups (search & page reads)</span>
           <span className="row-desc">
-            Search and fetch can charge your wallet when your plan's daily allowance is used up.
+            Search and fetch can charge your wallet past your plan's daily allowance
           </span>
         </div>
         <select
@@ -518,11 +533,11 @@ function PermissionsTab() {
         <div className="row-text">
           <span className="row-title">Always confirmed</span>
           <span className="row-desc">
-            Deleting or overwriting files, sending messages, buying, installing, shell commands
-            and starting a stream ask first — at every level.
+            Deleting or overwriting files, sending messages, buying, installing, shell
+            commands and starting a stream ask first, at every level
           </span>
         </div>
-        <span className="chip chip-muted">always on</span>
+        <span className="chip">always on</span>
       </div>
 
       {confirmFull && (
@@ -597,7 +612,7 @@ function MicTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Input device</span>
-          <span className="row-desc">Microphone used for voice modes.</span>
+          <span className="row-desc">Microphone used for voice modes</span>
         </div>
         <select
           className="select"
@@ -617,8 +632,8 @@ function MicTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Noise sensitivity</span>
-          <span className="row-desc">
-            Higher ignores more background noise so Whisper doesn't invent words.{" "}
+          <span className="row-desc tabular">
+            Higher ignores more background noise so Whisper doesn't invent words —{" "}
             {(config.vadSensitivity * 100).toFixed(0)}%
           </span>
         </div>
@@ -636,7 +651,7 @@ function MicTab() {
       <div className="row">
         <div className="row-text">
           <span className="row-title">Mic test</span>
-          <span className="row-desc">Live level + what Lopio heard.</span>
+          <span className="row-desc">Live level + what Lopio heard</span>
         </div>
         <button className={`btn ${busy ? "btn-primary" : ""}`} onClick={() => void test()}>
           {busy ? "Stop" : "Start test"}
@@ -667,8 +682,8 @@ function ActionsTab() {
     <div className="settings-section">
       <h2>Action log</h2>
       <p className="faint" style={{ margin: 0 }}>
-        Every action Lopio actually performed, in order. Never model prose — only real tool
-        results.
+        Every action Lopio actually performed, in order — never model prose, only real tool
+        results
       </p>
       <div style={{ display: "flex", gap: 8 }}>
         <button className="btn" onClick={() => void api.clearActionLog()}>
@@ -685,7 +700,14 @@ function ActionsTab() {
               {new Date(a.at).toLocaleTimeString(undefined, { hour12: false })}
             </span>
             <span className={a.ok ? "log-ok" : "log-fail"}>{a.ok ? "ok" : "failed"}</span>
-            <span style={{ flex: 1 }}>{a.label}</span>
+            <span style={{ flex: 1, display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <span
+                style={{ color: a.ok ? "var(--success)" : "var(--danger)", display: "inline-flex" }}
+              >
+                <RingPip size={12} />
+              </span>
+              {a.label}
+            </span>
             {a.detail && <span className="faint">{a.detail}</span>}
           </div>
         ))}
@@ -703,7 +725,7 @@ function AboutTab() {
       <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
         <Logo size={64} />
         <div>
-          <div style={{ fontSize: 22, fontWeight: 650 }}>Lopio</div>
+          <div style={{ fontSize: "var(--fs-lg)", fontWeight: 500 }}>Lopio</div>
           <div className="faint">Personal AI assistant for Windows · version 0.1.0</div>
         </div>
       </div>
@@ -728,8 +750,8 @@ function AboutTab() {
         </div>
       </div>
       <p className="faint">
-        The API key lives in Windows Credential Manager. Built-in instructions always run; only
-        the name and personality box are user-editable.
+        The API key lives in Windows Credential Manager. Built-in instructions always run —
+        only the name and personality box are user-editable.
       </p>
     </div>
   );
