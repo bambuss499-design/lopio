@@ -557,7 +557,7 @@ fn cursor_thread(rx: Receiver<UiCmd>) {
                         pulse_at = None;
                     } else {
                         let t = elapsed / 0.35;
-                        let radius = 8.0 + t * 26.0;
+                        let radius = (8.0 + t * 26.0) as f32;
                         let alpha = ((1.0 - t) * 210.0) as u32;
                         let bits = std::slice::from_raw_parts_mut(dib.bits, dib.len);
                         let cx = 6.0f32;
