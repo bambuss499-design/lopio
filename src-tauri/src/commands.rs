@@ -364,34 +364,41 @@ pub async fn set_full_access(app: AppHandle, enabled: bool) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// Overlay (window itself arrives with the overlay step — settings persist now)
+// Overlay (native window — see overlay.rs)
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn overlay_set_visible(app: AppHandle, visible: bool) -> Value {
-    let state = state_of(&app);
-    let mut cfg = state.config.lock().unwrap().clone();
-    cfg.overlay.visible = visible;
-    let _ = state.save_config(&cfg);
-    *state.config.lock().unwrap() = cfg.clone();
-    let _ = app.emit("config_changed", json!({ "config": cfg }));
-    json!({ "ok": true })
+    match crate::overlay::set_visible(&app, visible) {
+        Ok(()) => {
+            let state = state_of(&app);
+            let cfg = state.config.lock().unwrap().clone();
+            let _ = app.emit("config_changed", json!({ "config": cfg }));
+            json!({ "ok": true })
+        }
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }
 
 #[tauri::command]
 pub async fn overlay_set_hide_from_capture(app: AppHandle, hide: bool) -> Value {
-    let state = state_of(&app);
-    let mut cfg = state.config.lock().unwrap().clone();
-    cfg.overlay.hide_from_capture = hide;
-    let _ = state.save_config(&cfg);
-    *state.config.lock().unwrap() = cfg.clone();
-    let _ = app.emit("config_changed", json!({ "config": cfg }));
-    json!({ "ok": true })
+    match crate::overlay::set_hide_from_capture(&app, hide) {
+        Ok(()) => {
+            let state = state_of(&app);
+            let cfg = state.config.lock().unwrap().clone();
+            let _ = app.emit("config_changed", json!({ "config": cfg }));
+            json!({ "ok": true })
+        }
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }
 
 #[tauri::command]
-pub async fn overlay_expand(_app: AppHandle) -> Value {
-    json!({ "ok": false, "error": "The overlay window arrives with the overlay step." })
+pub async fn overlay_expand(app: AppHandle) -> Value {
+    match crate::overlay::expand(&app) {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }
 
 // ---------------------------------------------------------------------------

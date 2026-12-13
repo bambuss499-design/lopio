@@ -4,6 +4,7 @@ mod config;
 mod credentials;
 mod honesty;
 mod name_filter;
+mod overlay;
 mod prompt;
 mod stt;
 mod store;
@@ -25,6 +26,7 @@ pub fn run() {
                 *state.actions.lock().unwrap() = loaded;
             }
             app.manage(state);
+            overlay::create(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

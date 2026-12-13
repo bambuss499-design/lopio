@@ -2,5 +2,5 @@
   "identifier": "default",
   "description": "Default capability for Lopio windows",
   "windows": ["main", "overlay"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
 }
