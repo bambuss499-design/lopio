@@ -279,6 +279,7 @@ fn open_url(url: &str) -> Result<(), String> {
     {
         use std::os::windows::ffi::OsStrExt;
         use windows::core::PCWSTR;
+        use windows::Win32::Foundation::HWND;
         use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
@@ -292,7 +293,7 @@ fn open_url(url: &str) -> Result<(), String> {
             .collect();
         unsafe {
             let result = ShellExecuteW(
-                None,
+                HWND(0),
                 PCWSTR(verb.as_ptr()),
                 PCWSTR(wide.as_ptr()),
                 PCWSTR::null(),

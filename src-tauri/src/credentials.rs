@@ -5,7 +5,6 @@ const TARGET: &str = "Lopio/xKiroApiKey";
 
 #[cfg(windows)]
 pub fn store(key: &str) -> Result<(), String> {
-    use windows::core::PCWSTR;
     use windows::Win32::Security::Credentials::{
         CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
     };
