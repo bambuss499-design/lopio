@@ -44,13 +44,13 @@ jobs:
           cargo test --manifest-path src-tauri/Cargo.toml --release 2>&1 | tee cargo-test.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            grep -E "error(\[|:)" cargo-test.log | head -10 | while IFS= read -r line; do
+            grep -E "error(\[|:)|panicked at|FAILED|failures:" cargo-test.log | head -14 | while IFS= read -r line; do
               echo "::error::${line}"
             done
             {
               echo "### cargo test failed"
               echo '```'
-              grep -B2 -A8 -E "error(\[|:)" cargo-test.log | head -150
+              grep -B3 -A10 -E "error(\[|:)|panicked at|FAILED|failures:" cargo-test.log | head -180
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -63,13 +63,13 @@ jobs:
           npx tauri build 2>&1 | tee cargo-build.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            grep -E "error(\[|:)" cargo-build.log | head -10 | while IFS= read -r line; do
+            grep -E "error(\[|:)|panicked at|FAILED|failures:" cargo-build.log | head -14 | while IFS= read -r line; do
               echo "::error::${line}"
             done
             {
               echo "### tauri build failed"
               echo '```'
-              grep -B2 -A8 -E "error(\[|:)" cargo-build.log | head -150
+              grep -B3 -A10 -E "error(\[|:)|panicked at|FAILED|failures:" cargo-build.log | head -180
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
