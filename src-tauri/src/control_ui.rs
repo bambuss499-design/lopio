@@ -35,8 +35,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // Shared globals
 // ---------------------------------------------------------------------------
 
-static GLOW_TX: OnceLock<Mutex<Option<Sender<UiCmd>>>> = OnceLock::new();
-static CURSOR_TX: OnceLock<Mutex<Option<Sender<UiCmd>>>> = OnceLock::new();
+static GLOW_TX: OnceLock<Sender<UiCmd>> = OnceLock::new();
+static CURSOR_TX: OnceLock<Sender<UiCmd>> = OnceLock::new();
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub enum UiCmd {
