@@ -11,8 +11,6 @@
 //!
 //! Enforcement points: first launch, Settings, voice renames, config load.
 
-use std::str::FromStr;
-
 use rustrict::{Censor, Type};
 use unicode_normalization::UnicodeNormalization;
 
@@ -343,10 +341,9 @@ pub fn is_name_allowed(name: &str) -> bool {
     //    skipped only for known false-positive words (e.g. "Raccoon").
     let allowlisted = !tokens.is_empty() && tokens.iter().all(|t| ALLOW_WORDS.contains(&t.as_str()));
     if !allowlisted {
-        if let Ok((_, analysis)) = Censor::from_str(name).censor_and_analyze() {
-            if analysis.is(Type::OFFENSIVE) {
-                return false;
-            }
+        let (_, analysis) = Censor::from_str(name).censor_and_analyze();
+        if analysis.is(Type::OFFENSIVE) {
+            return false;
         }
     }
 

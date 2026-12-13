@@ -19,7 +19,7 @@ pub struct ToolOutcome {
 }
 
 /// Function definitions sent with the request — only for tools that exist.
-pub fn tool_defs(cfg: &AppConfig, caps: &ModelCaps) -> Vec<Value> {
+pub fn tool_defs(_cfg: &AppConfig, caps: &ModelCaps) -> Vec<Value> {
     if !caps.tools {
         return Vec::new();
     }
@@ -72,8 +72,8 @@ pub fn tool_defs(cfg: &AppConfig, caps: &ModelCaps) -> Vec<Value> {
             }
         }),
     ];
-    // Browser mode keeps web_search (it opens the browser) — nothing to remove.
-    let _ = &mut defs;
+    // Browser mode keeps web_search (it opens the browser instead of charging
+    // the wallet) — the behaviour switch happens at execution time.
     defs
 }
 
@@ -157,11 +157,8 @@ pub async fn execute(app: &AppHandle, name: &str, args: Value) -> ToolOutcome {
                         .and_then(|r| r.as_array())
                         .map(|a| a.len())
                         .unwrap_or(0);
-                    ok_outcome(
-                        "web_search",
-                        &format!("Searched the web ({n} results{billing_suffix(&billing)})"),
-                        v,
-                    )
+                    let note = billing_suffix(&billing);
+                    ok_outcome("web_search", &format!("Searched the web ({n} results{note})"), v)
                 }
                 Err(e) => err_outcome("web_search", &e.to_string()),
             }

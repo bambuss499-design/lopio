@@ -50,7 +50,7 @@ fn ensure_key(state: &LopioState) -> Option<String> {
     Some(k)
 }
 
-async fn resolve_caps(app: &AppHandle, state: &LopioState) -> ModelCaps {
+async fn resolve_caps(state: &LopioState) -> ModelCaps {
     let model = state.config.lock().unwrap().model.clone();
     let Some(model) = model else {
         return ModelCaps::default();
@@ -96,7 +96,7 @@ async fn turn(app: &AppHandle, user_text: String) -> Result<(), String> {
     if cfg.model.is_none() {
         return Err("No model chosen yet — pick one in Settings → Models.".into());
     }
-    let caps = resolve_caps(app, &state).await;
+    let caps = resolve_caps(&state).await;
     let system = prompt::build_system_prompt(&cfg, &caps);
     let tool_defs = tools::tool_defs(&cfg, &caps);
 
