@@ -265,9 +265,10 @@ pub fn hotkey(spec: &str) -> Result<(), String> {
 /// Type arbitrary text with unicode key events (works in any field).
 pub fn type_text(text: &str) -> Result<(), String> {
     for c in text.chars() {
-        let units: Vec<u16> = c.encode_utf16(&mut [0u16; 2]).collect();
+        let mut buf = [0u16; 2];
+        let units: &[u16] = c.encode_utf16(&mut buf);
         let mut inputs = Vec::with_capacity(units.len() * 2);
-        for u in units {
+        for &u in units {
             inputs.push(key_input(0, u, KEYEVENTF_UNICODE));
             inputs.push(key_input(0, u, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
         }
