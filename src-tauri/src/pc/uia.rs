@@ -118,7 +118,7 @@ pub fn read_screen() -> Result<String, String> {
             CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
                 .map_err(|e| format!("UI Automation unavailable: {e}"))?;
         let root = automation
-            .RootElement()
+            .GetRootElement()
             .map_err(|e| format!("Cannot access the desktop: {e}"))?;
         let walker = automation
             .ControlViewWalker()
