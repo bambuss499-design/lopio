@@ -365,8 +365,12 @@ impl Worker {
         session.phase = phase - chunk.len() as f64;
 
         session.frame.extend_from_slice(&out);
+        let mut frames: Vec<Vec<f32>> = Vec::new();
         while session.frame.len() >= FRAME_LEN {
-            let frame: Vec<f32> = session.frame.drain(..FRAME_LEN).collect();
+            frames.push(session.frame.drain(..FRAME_LEN).collect());
+        }
+        drop(session);
+        for frame in frames {
             self.vad_step(frame);
         }
     }
