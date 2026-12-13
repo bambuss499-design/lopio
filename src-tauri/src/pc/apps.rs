@@ -193,7 +193,7 @@ pub fn switch_window(title: &str) -> Result<String, String> {
                         r#type: INPUT_KEYBOARD,
                         Anonymous: INPUT_0 {
                             ki: KEYBDINPUT {
-                                wVk: VK_MENU.0,
+                                wVk: VK_MENU,
                                 wScan: 0,
                                 dwFlags: KEYBD_EVENT_FLAGS(0),
                                 time: 0,
@@ -205,7 +205,7 @@ pub fn switch_window(title: &str) -> Result<String, String> {
                         r#type: INPUT_KEYBOARD,
                         Anonymous: INPUT_0 {
                             ki: KEYBDINPUT {
-                                wVk: VK_MENU.0,
+                                wVk: VK_MENU,
                                 wScan: 0,
                                 dwFlags: KEYEVENTF_KEYUP,
                                 time: 0,
