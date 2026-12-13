@@ -4,7 +4,7 @@
 use windows::core::BSTR;
 use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
-use windows::Win32::UI::Automation::{
+use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTreeWalker,
 };
 
@@ -59,7 +59,7 @@ fn bstr(s: BSTR) -> String {
     s.to_string()
 }
 
-fn walk(
+unsafe fn walk(
     walker: &IUIAutomationTreeWalker,
     element: &IUIAutomationElement,
     depth: usize,
