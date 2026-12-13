@@ -1,9 +1,11 @@
 mod agent;
 mod commands;
 mod config;
+mod control_ui;
 mod credentials;
 mod honesty;
 mod name_filter;
+mod pc;
 mod overlay;
 mod prompt;
 mod stt;
@@ -27,6 +29,33 @@ pub fn run() {
             }
             app.manage(state);
             overlay::create(app)?;
+            control_ui::start();
+
+            // Esc stops everything instantly: generation, listening, speech
+            // and the control UI (glow + AI cursor).
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_millis(120));
+                    if crate::pc::esc_pressed() {
+                        if crate::agent::is_active() {
+                            let st = handle.state::<store::LopioState>();
+                            st.request_stop();
+                            st.deny_all_confirmations();
+                            st.voice.lock().unwrap().halt();
+                        }
+                        {
+                            let st = handle.state::<store::LopioState>();
+                            let stt = st.stt.lock().unwrap();
+                            if stt.active() {
+                                let _ = stt.stop(None);
+                            }
+                        }
+                        control_ui::hide_all();
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                    }
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -16,6 +16,8 @@ pub struct ToolOutcome {
     pub result: Value,
     pub label: String,
     pub ok: bool,
+    /// Optional screenshot to append to the conversation as an image message.
+    pub image: Option<String>,
 }
 
 /// Function definitions sent with the request — only for tools that exist.
@@ -72,8 +74,119 @@ pub fn tool_defs(_cfg: &AppConfig, caps: &ModelCaps) -> Vec<Value> {
             }
         }),
     ];
-    // Browser mode keeps web_search (it opens the browser instead of charging
-    // the wallet) — the behaviour switch happens at execution time.
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "screenshot",
+            "description": "Take a screenshot of one monitor and see it yourself. The image is added to the conversation. After acting on the screen, take another screenshot to verify what really happened. monitor is the 0-based index (default: the monitor with the cursor); coordinates elsewhere are absolute screen pixels.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "monitor": { "type": "integer", "description": "0-based monitor index" }
+                }
+            }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "read_screen",
+            "description": "Read the UI elements currently on screen (control type, name, exact pixel rectangle) via Windows UI Automation — faster and lighter than a screenshot when you only need labels, buttons and fields.",
+            "parameters": { "type": "object", "properties": {} }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "mouse",
+            "description": "Control the mouse. action: move, click, double, right, drag, scroll or stroke. Coordinates are absolute screen pixels. drag uses x,y (start) and x2,y2 (end). stroke takes points: [[x,y], ...] and draws smoothly with the button held. scroll takes notches (positive = up). Movements glide and can be interrupted with Esc or by grabbing the mouse.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["move", "click", "double", "right", "drag", "scroll", "stroke"] },
+                    "x": { "type": "integer" },
+                    "y": { "type": "integer" },
+                    "x2": { "type": "integer" },
+                    "y2": { "type": "integer" },
+                    "notches": { "type": "integer" },
+                    "points": { "type": "array", "items": { "type": "array", "items": { "type": "integer" } } }
+                },
+                "required": ["action"]
+            }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "type_text",
+            "description": "Type text into the currently focused field (works with any characters). Lopio asks for confirmation when the focused window looks like a messaging app.",
+            "parameters": {
+                "type": "object",
+                "properties": { "text": { "type": "string" } },
+                "required": ["text"]
+            }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "hotkey",
+            "description": "Press a key combination, e.g. ctrl+shift+t, alt+tab, ctrl+s.",
+            "parameters": {
+                "type": "object",
+                "properties": { "keys": { "type": "string" } },
+                "required": ["keys"]
+            }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "open_app",
+            "description": "Launch a Windows application by name (paint, obs, notepad, browser, …). Returns an honest error if it is not installed.",
+            "parameters": {
+                "type": "object",
+                "properties": { "name": { "type": "string" } },
+                "required": ["name"]
+            }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "switch_window",
+            "description": "Bring an existing window to the front by part of its title.",
+            "parameters": {
+                "type": "object",
+                "properties": { "title": { "type": "string" } },
+                "required": ["title"]
+            }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "overlay",
+            "description": "Show or hide Lopio's transparent corner overlay box (bottom-right).",
+            "parameters": {
+                "type": "object",
+                "properties": { "action": { "type": "string", "enum": ["show", "hide"] } },
+                "required": ["action"]
+            }
+        }
+    }));
+    defs.push(json!({
+        "type": "function",
+        "function": {
+            "name": "run_shell",
+            "description": "Run a Windows shell command. Requires Full system access and always asks the user first. Returns the command output.",
+            "parameters": {
+                "type": "object",
+                "properties": { "command": { "type": "string" } },
+                "required": ["command"]
+            }
+        }
+    }));
     defs
 }
 
@@ -236,8 +349,251 @@ pub async fn execute(app: &AppHandle, name: &str, args: Value) -> ToolOutcome {
             }
         }
 
+
+        // ---- PC control (glow + AI cursor come up while these run) --------
+        "screenshot" => {
+            crate::control_ui::show_all(app);
+            let mon = arg(&args, "monitor").and_then(|m| m.as_u64()).map(|m| m as u32);
+            match crate::pc::capture::screenshot_data_url(mon) {
+                Ok((url, info)) => ToolOutcome {
+                    result: json!({
+                        "ok": true,
+                        "monitor": info.index,
+                        "x": info.x,
+                        "y": info.y,
+                        "width": info.width,
+                        "height": info.height,
+                        "note": "The screenshot image follows this message"
+                    }),
+                    label: format!("Screenshot of monitor {}", info.index),
+                    ok: true,
+                    image: Some(url),
+                },
+                Err(e) => err_outcome("screenshot", &e),
+            }
+        }
+
+        "read_screen" => {
+            crate::control_ui::show_all(app);
+            match crate::pc::uia::read_screen() {
+                Ok(ui) => ok_outcome("read_screen", "Read the screen UI", json!({ "ok": true, "ui": ui })),
+                Err(e) => err_outcome("read_screen", &e),
+            }
+        }
+
+        "mouse" => {
+            crate::control_ui::show_all(app);
+            let action = arg(&args, "action").and_then(|a| a.as_str()).unwrap_or("click");
+            let gx = arg(&args, "x").and_then(|v| v.as_i64()).map(|v| v as i32);
+            let gy = arg(&args, "y").and_then(|v| v.as_i64()).map(|v| v as i32);
+            let need = |gx: Option<i32>, gy: Option<i32>| -> Result<(i32, i32), String> {
+                match (gx, gy) {
+                    (Some(x), Some(y)) => Ok((x, y)),
+                    _ => Err("missing x/y coordinates".into()),
+                }
+            };
+            match action {
+                "move" => match need(gx, gy) {
+                    Ok((x, y)) => match crate::pc::input::glide_to(x, y, false).await {
+                        Ok(()) => ok_outcome("mouse", &format!("Moved mouse to {x},{y}"), json!({"ok": true})),
+                        Err(e) => err_outcome("mouse", &e),
+                    },
+                    Err(e) => err_outcome("mouse", &e),
+                },
+                "click" | "double" | "right" => match need(gx, gy) {
+                    Ok((x, y)) => {
+                        let res = crate::pc::input::click(x, y, action).await;
+                        match res {
+                            Ok(()) => {
+                                crate::control_ui::pulse();
+                                let verb = match action {
+                                    "right" => "Right-clicked",
+                                    "double" => "Double-clicked",
+                                    _ => "Clicked",
+                                };
+                                ok_outcome("mouse", &format!("{verb} at {x},{y}"), json!({"ok": true}))
+                            }
+                            Err(e) => err_outcome("mouse", &e),
+                        }
+                    }
+                    Err(e) => err_outcome("mouse", &e),
+                },
+                "drag" => {
+                    let x2 = arg(&args, "x2").and_then(|v| v.as_i64()).map(|v| v as i32);
+                    let y2 = arg(&args, "y2").and_then(|v| v.as_i64()).map(|v| v as i32);
+                    match (need(gx, gy), x2, y2) {
+                        (Ok((x1, y1)), Some(x2), Some(y2)) => {
+                            match crate::pc::input::drag(x1, y1, x2, y2).await {
+                                Ok(()) => ok_outcome(
+                                    "mouse",
+                                    &format!("Dragged {x1},{y1} to {x2},{y2}"),
+                                    json!({"ok": true}),
+                                ),
+                                Err(e) => err_outcome("mouse", &e),
+                            }
+                        }
+                        (Err(e), _, _) => err_outcome("mouse", &e),
+                        (Ok(_), None, _) | (Ok(_), _, None) => {
+                            err_outcome("mouse", "drag needs x, y, x2 and y2")
+                        }
+                    }
+                }
+                "scroll" => {
+                    let notches = arg(&args, "notches").and_then(|v| v.as_i64()).unwrap_or(3) as i32;
+                    match need(gx, gy) {
+                        Ok((x, y)) => match crate::pc::input::scroll_at(x, y, notches).await {
+                            Ok(()) => ok_outcome("mouse", &format!("Scrolled {notches} at {x},{y}"), json!({"ok": true})),
+                            Err(e) => err_outcome("mouse", &e),
+                        },
+                        Err(e) => err_outcome("mouse", &e),
+                    }
+                }
+                "stroke" => {
+                    let pts: Vec<(i32, i32)> = arg(&args, "points")
+                        .and_then(|p| p.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|pt| {
+                                    let a = pt.as_array()?;
+                                    Some((a.get(0)?.as_i64()? as i32, a.get(1)?.as_i64()? as i32))
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    match crate::pc::input::stroke(&pts).await {
+                        Ok(()) => ok_outcome(
+                            "mouse",
+                            &format!("Drew a stroke ({} points)", pts.len()),
+                            json!({"ok": true, "points": pts.len()}),
+                        ),
+                        Err(e) => err_outcome("mouse", &e),
+                    }
+                }
+                other => err_outcome("mouse", &format!("unknown mouse action: {other}")),
+            }
+        }
+
+        "type_text" => {
+            crate::control_ui::show_all(app);
+            let Some(text) = arg(&args, "text").and_then(|t| t.as_str()) else {
+                return err_outcome("type_text", "missing text");
+            };
+            let fg = crate::pc::apps::foreground_title();
+            let fg_lower = fg.to_lowercase();
+            const MESSAGING: &[&str] = &[
+                "whatsapp", "discord", "slack", "telegram", "teams", "signal",
+                "instagram", "messenger", "facebook", "gmail", "outlook",
+            ];
+            if MESSAGING.iter().any(|m| fg_lower.contains(m)) {
+                let ok = ask_confirmation(
+                    app,
+                    "type_text",
+                    format!("Type into “{fg}”? That looks like a messaging app."),
+                )
+                .await;
+                if !ok {
+                    return err_outcome("type_text", "The user declined typing into that window");
+                }
+            }
+            match crate::pc::input::type_text(text) {
+                Ok(()) => ok_outcome(
+                    "type_text",
+                    &format!("Typed {} characters", text.chars().count()),
+                    json!({"ok": true}),
+                ),
+                Err(e) => err_outcome("type_text", &e),
+            }
+        }
+
+        "hotkey" => {
+            crate::control_ui::show_all(app);
+            let Some(keys) = arg(&args, "keys").and_then(|k| k.as_str()) else {
+                return err_outcome("hotkey", "missing keys");
+            };
+            match crate::pc::input::hotkey(keys) {
+                Ok(()) => ok_outcome("hotkey", &format!("Pressed {keys}"), json!({"ok": true})),
+                Err(e) => err_outcome("hotkey", &e),
+            }
+        }
+
+        "open_app" => {
+            crate::control_ui::show_all(app);
+            let Some(name) = arg(&args, "name").and_then(|n| n.as_str()) else {
+                return err_outcome("open_app", "missing name");
+            };
+            match crate::pc::apps::open_app(name) {
+                Ok(msg) => ok_outcome("open_app", &msg, json!({"ok": true, "message": msg})),
+                Err(e) => err_outcome("open_app", &e),
+            }
+        }
+
+        "switch_window" => {
+            crate::control_ui::show_all(app);
+            let Some(title) = arg(&args, "title").and_then(|t| t.as_str()) else {
+                return err_outcome("switch_window", "missing title");
+            };
+            match crate::pc::apps::switch_window(title) {
+                Ok(msg) => ok_outcome("switch_window", &msg, json!({"ok": true, "message": msg})),
+                Err(e) => err_outcome("switch_window", &e),
+            }
+        }
+
+        "overlay" => {
+            let show = arg(&args, "action").and_then(|a| a.as_str()) != Some("hide");
+            match crate::overlay::set_visible(app, show) {
+                Ok(()) => {
+                    let msg = if show {
+                        "Showed the corner overlay"
+                    } else {
+                        "Hid the corner overlay"
+                    };
+                    ok_outcome("overlay", msg, json!({"ok": true}))
+                }
+                Err(e) => err_outcome("overlay", &e),
+            }
+        }
+
+        "run_shell" => {
+            let full = cfg.permission_level == crate::config::PermissionLevel::Full
+                && cfg.full_system_access;
+            if !full {
+                return err_outcome(
+                    "run_shell",
+                    "Blocked: shell commands need Full system access (Settings → Permissions)",
+                );
+            }
+            let Some(command) = arg(&args, "command").and_then(|c| c.as_str()) else {
+                return err_outcome("run_shell", "missing command");
+            };
+            let ok = ask_confirmation(
+                app,
+                "run_shell",
+                format!("Run this shell command? {command}"),
+            )
+            .await;
+            if !ok {
+                return err_outcome("run_shell", "The user declined the shell command");
+            }
+            crate::control_ui::show_all(app);
+            match crate::pc::apps::run_shell(command) {
+                Ok(out) => ok_outcome("run_shell", &format!("Ran: {command}"), json!({"ok": true, "output": out})),
+                Err(e) => err_outcome("run_shell", &e),
+            }
+        }
+
         other => err_outcome(other, "unknown tool"),
     }
+}
+
+/// Ask the user to confirm an action (both permission levels).
+async fn ask_confirmation(app: &AppHandle, tool: &str, description: String) -> bool {
+    let state = app.state::<LopioState>();
+    let (id, rx) = state.new_confirmation();
+    let _ = app.emit(
+        "confirm_request",
+        json!({ "id": id.to_string(), "tool": tool, "description": description }),
+    );
+    rx.await.unwrap_or(false)
 }
 
 fn billing_suffix(billing: &str) -> String {
@@ -267,7 +623,7 @@ fn urlencode(s: &str) -> String {
 }
 
 fn ok_outcome(_name: &str, label_text: &str, result: Value) -> ToolOutcome {
-    ToolOutcome { result, label: label_text.to_string(), ok: true }
+    ToolOutcome { result, label: label_text.to_string(), ok: true, image: None }
 }
 
 /// Open a URL in the default browser (ShellExecute — no shell injection).
@@ -316,6 +672,7 @@ fn err_outcome(_label: &str, message: &str) -> ToolOutcome {
         result: json!({ "ok": false, "error": message }),
         label: message.to_string(),
         ok: false,
+        image: None,
     }
 }
 

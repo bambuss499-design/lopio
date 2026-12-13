@@ -49,6 +49,13 @@ pub enum SttCmd {
 #[derive(Clone)]
 pub struct SttHandle {
     cmd_tx: mpsc::Sender<SttCmd>,
+    active: Arc<AtomicBool>,
+}
+
+impl SttHandle {
+    pub fn active(&self) -> bool {
+        self.active.load(Ordering::SeqCst)
+    }
 }
 
 impl SttHandle {
@@ -174,6 +181,7 @@ struct Worker {
     /// Sender handed to the cpal callback (and to build_capture).
     callback_tx: mpsc::Sender<Vec<f32>>,
     tts_active: Arc<AtomicBool>,
+    active: Arc<AtomicBool>,
     stream: Option<cpal::Stream>,
     session: Option<Session>,
     ctx: Option<(String, whisper_rs::WhisperContext)>,
@@ -191,7 +199,7 @@ impl SttHandle {
         let handle = SttHandle { cmd_tx };
         let worker_tx = audio_tx.clone();
         std::thread::spawn(move || {
-            let mut worker = Worker::new(app, cmd_rx, audio_rx, worker_tx, tts_active);
+            let mut worker = Worker::new(app, cmd_rx, audio_rx, worker_tx, tts_active, active);
             worker.run();
         });
         (handle, audio_tx)
@@ -205,6 +213,7 @@ impl Worker {
         audio_rx: mpsc::Receiver<Vec<f32>>,
         callback_tx: mpsc::Sender<Vec<f32>>,
         tts_active: Arc<AtomicBool>,
+        active: Arc<AtomicBool>,
     ) -> Worker {
         Worker {
             app,
@@ -212,6 +221,7 @@ impl Worker {
             audio_rx,
             callback_tx,
             tts_active,
+            active,
             stream: None,
             session: None,
             ctx: None,
@@ -294,12 +304,17 @@ impl Worker {
                 });
             }
             Err(e) => {
+                self.active.store(false, Ordering::SeqCst);
                 let _ = self.app.emit("error", json!({ "message": e }));
             }
+        }
+        if self.session.is_some() {
+            self.active.store(true, Ordering::SeqCst);
         }
     }
 
     fn stop_session(&mut self, reply: Option<tokio::sync::oneshot::Sender<String>>) {
+        self.active.store(false, Ordering::SeqCst);
         let session = self.session.take();
         self.stream = None; // stops capture
         let _ = self

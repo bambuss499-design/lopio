@@ -13,6 +13,11 @@ use tauri::{AppHandle, Emitter, Manager};
 
 static TURN_ACTIVE: AtomicBool = AtomicBool::new(false);
 
+/// Whether a turn is currently running (used by the Esc stop thread).
+pub fn is_active() -> bool {
+    TURN_ACTIVE.load(Ordering::SeqCst)
+}
+
 fn emit_state(app: &AppHandle, state: &str) {
     let _ = app.emit("state", json!({ "state": state }));
 }
@@ -79,6 +84,7 @@ pub async fn run_turn(app: AppHandle, user_text: String) {
     }
     let outcome = turn(&app, user_text).await;
     TURN_ACTIVE.store(false, Ordering::SeqCst);
+    crate::control_ui::hide_all();
     emit_state(&app, "idle");
     if let Err(msg) = outcome {
         emit_error(&app, &msg);
@@ -242,32 +248,47 @@ async fn turn(app: &AppHandle, user_text: String) -> Result<(), String> {
             for call in &outcome.tool_calls {
                 let args: Value = serde_json::from_str(&call.arguments).unwrap_or(json!({}));
                 let signature = format!("{}:{}", call.name, canonical(&args));
+                // Screenshots and UI reads are volatile: never replay a cached
+                // result — the screen changes.
+                let volatile = matches!(call.name.as_str(), "screenshot" | "read_screen");
 
-                let (result, label, ok) = if let Some((cached_result, cached_label)) =
-                    done.get(&signature)
-                {
+                let cached = if volatile { None } else { done.get(&signature).cloned() };
+                let (result, image) = if let Some((cached_result, cached_label)) = cached {
                     // Never repeat an action that already succeeded.
                     let label = format!("{cached_label} (already done)");
                     state.push_action(app, &label, true, None);
-                    (cached_result.clone(), label, true)
+                    (cached_result, None)
                 } else {
                     let out = tools::execute(app, &call.name, args).await;
                     if out.ok {
                         tool_success_this_turn = true;
                         actions.push(out.label.clone());
-                        done.insert(signature, (out.result.clone(), out.label.clone()));
+                        if !volatile {
+                            done.insert(signature, (out.result.clone(), out.label.clone()));
+                        }
                     }
                     state.push_action(app, &out.label, out.ok, None);
-                    (out.result, out.label, out.ok)
+                    let image = out.image.clone();
+                    (out.result, image)
                 };
-                let _ = ok;
-                let _ = label;
 
                 pending.push(json!({
                     "role": "tool",
                     "tool_call_id": call.id,
                     "content": result.to_string()
                 }));
+                if let Some(url) = image {
+                    // Vision: the screenshot travels as an image message right
+                    // after its tool result.
+                    pending.push(json!({
+                        "role": "user",
+                        "content": [
+                            { "type": "text",
+                              "text": "Screenshot captured — this is what the screen looks like right now." },
+                            { "type": "image_url", "image_url": { "url": url } }
+                        ]
+                    }));
+                }
             }
             continue;
         }

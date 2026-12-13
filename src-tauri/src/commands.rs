@@ -306,6 +306,7 @@ pub async fn stop_generation(app: AppHandle) -> Value {
     state.request_stop();
     state.deny_all_confirmations();
     state.voice.lock().unwrap().halt();
+    crate::control_ui::hide_all();
     json!({ "ok": true })
 }
 
