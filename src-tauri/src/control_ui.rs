@@ -9,7 +9,7 @@ use crate::pc::capture::virtual_screen;
 use crate::store::LopioState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use tauri::{AppHandle, Manager};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
@@ -45,8 +45,8 @@ pub enum UiCmd {
     Pulse,
 }
 
-fn send_cmd(slot: &OnceLock<Mutex<Option<Sender<UiCmd>>>>, cmd: UiCmd) {
-    if let Some(tx) = slot.get().and_then(|m| m.lock().ok()).and_then(|g| g.clone()) {
+fn send_cmd(slot: &OnceLock<Sender<UiCmd>>, cmd: UiCmd) {
+    if let Some(tx) = slot.get() {
         let _ = tx.send(cmd);
     }
 }
@@ -282,9 +282,7 @@ fn build_glow(dib: &Dib) {
 
 fn start_glow() {
     let (tx, rx) = mpsc::channel::<UiCmd>();
-    if let Ok(mut slot) = GLOW_TX.lock() {
-        *slot = Some(tx);
-    }
+    let _ = GLOW_TX.set(tx);
     std::thread::spawn(move || glow_thread(rx));
 }
 
@@ -483,9 +481,7 @@ fn create_tag_font() -> HFONT {
 
 fn start_cursor() {
     let (tx, rx) = mpsc::channel::<UiCmd>();
-    if let Ok(mut slot) = CURSOR_TX.lock() {
-        *slot = Some(tx);
-    }
+    let _ = CURSOR_TX.set(tx);
     std::thread::spawn(move || cursor_thread(rx));
 }
 
