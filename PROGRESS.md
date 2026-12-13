@@ -26,12 +26,22 @@ Read this file first when the user says "continue".
 - [x] Step 1 — Scaffold: Tauri 2 + React + TS project, official Lopio SVG →
       PNG/ICO icons, GitHub Actions workflow `windows-build.yml`
       (typecheck → cargo test → tauri build → installer artifact → release on
-      `v*` tags), first CI run green.
+      `v*` tags). First CI run green (5m33s), artifact `lopio-windows-installer`
+      produced. Actions bumped to checkout/setup-node/upload-artifact v7.
+- [x] Step 2 — Full UI: typed IPC contract (`src/lib/types.ts`, `src/lib/ipc.ts`),
+      app state store with event subscriptions, onboarding (5 steps: API key →
+      model → name → personality → voice/mic), main screen (orb with 4 states
+      reacting to real audio-level events, 3-mode switcher, transcript with
+      action lines, composer, confirmation modal, toasts), settings (General,
+      Models, Voice, Permissions, Microphone, Action log, About), corner overlay
+      UI (drag handle, orb, last reply, input, mute/stop/expand,
+      hide-from-capture toggle). `npm run build` (tsc + vite) green.
 
 ## Next
 
-- Step 2 — Full UI: onboarding (5 steps), main screen (chat, circle visualiser,
-  modes), settings, overlay window, glow, AI cursor visuals.
+- Step 3 — UNSLOP: clone heydamir/unslop, snapshot the screens, audit every
+  slop sign, write the direction, STOP and show the user both, wait for OK,
+  then run the nine passes in order.
 
 ## Broken / blocked
 
