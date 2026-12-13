@@ -21,6 +21,9 @@ import type {
 
 interface Store {
   ready: boolean;
+  listening: boolean;
+  startListening: (kind: "handsfree" | "ptt") => Promise<{ ok: boolean; error?: string }>;
+  stopListening: () => Promise<void>;
   config: AppState["config"] | null;
   hasApiKey: boolean;
   models: AppState["models"];
@@ -62,7 +65,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [transcript, setTranscript] = useState("");
+  const [listening, setListening] = useState(false);
   const unlisteners = useRef<Promise<UnlistenFn[]>>(Promise.resolve([]));
+  const listeningRef = useRef(false);
+  listeningRef.current = listening;
+  const handsFreeRef = useRef(false);
+  handsFreeRef.current = appState?.config.handsFree ?? false;
 
   const reload = useCallback(async () => {
     try {
@@ -96,7 +104,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       on("confirm_request", (c) => setConfirm(c)),
       on("error", (p) => setError(p.message)),
       on("notice", (p) => setNotice(p.text)),
-      on("transcript", (p) => setTranscript(p.text)),
+      on("transcript", (p) => {
+        setTranscript(p.text);
+        if (p.final && listeningRef.current) {
+          // Heard a full utterance: submit it (hands-free keeps listening).
+          if (!handsFreeRef.current) setListening(false);
+          void api.sendMessage(p.text).catch(() => undefined);
+          setMessages((ms) => [
+            ...ms,
+            { id: nextId(), role: "user", text: p.text, at: Date.now() },
+          ]);
+        }
+      }),
       on("config_changed", (p) =>
         setAppState((s) => (s ? { ...s, config: p.config } : s)),
       ),
@@ -144,6 +163,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const startListening = useCallback(async (kind: "handsfree" | "ptt") => {
+    const res = await api.startListening(kind);
+    if (res.ok) setListening(true);
+    return res;
+  }, []);
+
+  const stopListening = useCallback(async () => {
+    await api.stopListening().catch(() => undefined);
+    setListening(false);
+  }, []);
+
   const answerConfirm = useCallback(async (approved: boolean) => {
     setConfirm((c) => {
       if (c) void api.resolveConfirmation(c.id, approved).catch(() => undefined);
@@ -165,6 +195,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(
     () => ({
       ready,
+      listening,
+      startListening,
+      stopListening,
       config: appState?.config ?? null,
       hasApiKey: appState?.hasApiKey ?? false,
       models: appState?.models ?? [],
@@ -189,6 +222,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }),
     [
       ready,
+      listening,
+      startListening,
+      stopListening,
       appState,
       assistantState,
       micLevel,

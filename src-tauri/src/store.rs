@@ -1,6 +1,8 @@
 //! Shared application state.
 
 use crate::config::AppConfig;
+use crate::stt::SttHandle;
+use crate::voice::VoiceState;
 use crate::xkiro::{ModelInfo, UsageInfo, VoiceInfo};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -37,10 +39,16 @@ pub struct LopioState {
     pub confirm_seq: AtomicU64,
     /// One assistant turn at a time.
     pub turn_lock: Mutex<()>,
+    /// TTS playback + sentence queue.
+    pub voice: Mutex<VoiceState>,
+    /// Speech-to-text worker.
+    pub stt: Mutex<SttHandle>,
 }
 
 impl LopioState {
-    pub fn new(data_dir: PathBuf, config: AppConfig) -> Self {
+    pub fn new(data_dir: PathBuf, config: AppConfig, app: &AppHandle) -> Self {
+        let voice = VoiceState::new(app);
+        let (stt, _audio_tx) = SttHandle::spawn(app.clone(), voice.tts_active.clone());
         Self {
             data_dir,
             config: Mutex::new(config),
@@ -54,6 +62,8 @@ impl LopioState {
             confirms: Mutex::new(HashMap::new()),
             confirm_seq: AtomicU64::new(1),
             turn_lock: Mutex::new(()),
+            voice: Mutex::new(voice),
+            stt: Mutex::new(stt),
         }
     }
 

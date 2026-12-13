@@ -290,6 +290,10 @@ pub async fn send_message(app: AppHandle, text: String) -> Value {
     if text.is_empty() {
         return json!({ "ok": false, "error": "Empty message." });
     }
+    {
+        let state = state_of(&app);
+        state.voice.lock().unwrap().halt();
+    }
     tauri::async_runtime::spawn(async move {
         agent::run_turn(app, text).await;
     });
@@ -301,6 +305,7 @@ pub async fn stop_generation(app: AppHandle) -> Value {
     let state = state_of(&app);
     state.request_stop();
     state.deny_all_confirmations();
+    state.voice.lock().unwrap().halt();
     json!({ "ok": true })
 }
 
@@ -390,47 +395,138 @@ pub async fn overlay_expand(_app: AppHandle) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// Voice / microphone — honest "not yet" until the voice step lands
+// Voice / microphone (local Whisper + xKiro TTS)
 // ---------------------------------------------------------------------------
 
-const VOICE_PENDING: &str = "Voice features arrive with the voice step of the build.";
+fn stt_model_size_key(size: &crate::config::SttModelSize) -> &'static str {
+    match size {
+        crate::config::SttModelSize::Tiny => "tiny",
+        crate::config::SttModelSize::Base => "base",
+        crate::config::SttModelSize::Small => "small",
+    }
+}
 
-#[tauri::command]
-pub async fn preview_voice(_app: AppHandle, _voice_id: String) -> Value {
-    json!({ "ok": false, "error": VOICE_PENDING })
+async fn ensure_model(app: &AppHandle) -> Result<String, String> {
+    let state = state_of(app);
+    let size = stt_model_size_key(&state.config.lock().unwrap().stt_model_size).to_string();
+    let path = crate::stt::model_path(&state.data_dir, &size);
+    if path.exists() && path.metadata().map(|m| m.len() > 5_000_000).unwrap_or(false) {
+        return Ok(size);
+    }
+    crate::stt::download_model(app, &size).await?;
+    Ok(size)
 }
 
 #[tauri::command]
-pub async fn mic_test_start(_app: AppHandle) -> Value {
-    json!({ "ok": false, "error": VOICE_PENDING })
+pub async fn preview_voice(app: AppHandle, voice_id: String) -> Value {
+    match crate::voice::preview_voice(&app, &voice_id).await {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }
 
 #[tauri::command]
-pub async fn mic_test_stop(_app: AppHandle) -> Value {
-    json!({ "ok": false, "error": VOICE_PENDING })
+pub async fn mic_test_start(app: AppHandle) -> Value {
+    let state = state_of(&app);
+    if let Err(e) = ensure_model(&app).await {
+        return json!({ "ok": false, "error": e });
+    }
+    state.voice.lock().unwrap().halt();
+    let lang = language_setting(&state);
+    match state.stt.lock().unwrap().start(None, lang, false, None) {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
+}
+
+fn language_setting(state: &LopioState) -> Option<String> {
+    let lang = state.config.lock().unwrap().stt_language.clone();
+    if lang == "auto" || lang.is_empty() {
+        None
+    } else {
+        Some(lang)
+    }
 }
 
 #[tauri::command]
-pub async fn get_mic_devices(_app: AppHandle) -> Result<Vec<()>, String> {
-    Err(VOICE_PENDING.to_string())
+pub async fn mic_test_stop(app: AppHandle) -> Value {
+    let state = state_of(&app);
+    let (tx, rx) = tokio::sync::oneshot::channel::<String>();
+    if let Err(e) = state.stt.lock().unwrap().stop(Some(tx)) {
+        return json!({ "ok": false, "error": e });
+    }
+    match tokio::time::timeout(Duration::from_secs(30), rx).await {
+        Ok(Ok(transcript)) => json!({ "ok": true, "transcript": transcript }),
+        Ok(Err(_)) => json!({ "ok": false, "error": "The microphone session ended unexpectedly." }),
+        Err(_) => json!({ "ok": false, "error": "Transcription timed out." }),
+    }
 }
 
 #[tauri::command]
-pub async fn stt_status(_app: AppHandle) -> Result<Value, String> {
-    Err(VOICE_PENDING.to_string())
+pub async fn get_mic_devices(_app: AppHandle) -> Vec<serde_json::Value> {
+    crate::stt::list_devices()
+        .into_iter()
+        .map(|(id, label)| json!({ "id": id, "label": label }))
+        .collect()
 }
 
 #[tauri::command]
-pub async fn stt_download(_app: AppHandle, _size: String) -> Value {
-    json!({ "ok": false, "error": VOICE_PENDING })
+pub async fn stt_status(app: AppHandle) -> Value {
+    let state = state_of(&app);
+    let mut downloaded = Vec::new();
+    for size in ["tiny", "base", "small"] {
+        let path = crate::stt::model_path(&state.data_dir, size);
+        if path.exists() && path.metadata().map(|m| m.len() > 5_000_000).unwrap_or(false) {
+            downloaded.push(size);
+        }
+    }
+    json!({ "downloaded": downloaded, "downloading": null })
 }
 
 #[tauri::command]
-pub async fn start_listening(_app: AppHandle, _kind: String) -> Value {
-    json!({ "ok": false, "error": VOICE_PENDING })
+pub async fn stt_download(app: AppHandle, size: String) -> Value {
+    if !matches!(size.as_str(), "tiny" | "base" | "small") {
+        return json!({ "ok": false, "error": "Unknown model size." });
+    }
+    match crate::stt::download_model(&app, &size).await {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }
 
 #[tauri::command]
-pub async fn stop_listening(_app: AppHandle) -> Value {
-    json!({ "ok": false, "error": VOICE_PENDING })
+pub async fn start_listening(app: AppHandle, kind: String) -> Value {
+    let state = state_of(&app);
+    if let Err(e) = ensure_model(&app).await {
+        return json!({ "ok": false, "error": e });
+    }
+    let (wake, lang, auto_stop) = {
+        let cfg = state.config.lock().unwrap();
+        let wake = if cfg.wake_phrase && kind == "handsfree" {
+            Some(format!("hey {}", cfg.name))
+        } else {
+            None
+        };
+        let lang = if cfg.stt_language == "auto" || cfg.stt_language.is_empty() {
+            None
+        } else {
+            Some(cfg.stt_language.clone())
+        };
+        (wake, lang, kind == "ptt")
+    };
+    // Barge-in: stop any reply that is still being spoken.
+    state.voice.lock().unwrap().halt();
+    match state.stt.lock().unwrap().start(wake, lang, auto_stop, None) {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
+}
+
+#[tauri::command]
+pub async fn stop_listening(app: AppHandle) -> Value {
+    let state = state_of(&app);
+    match state.stt.lock().unwrap().stop(None) {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
 }

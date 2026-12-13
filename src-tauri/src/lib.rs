@@ -17,7 +17,7 @@ pub fn run() {
             let dir = app.path().app_config_dir()?;
             std::fs::create_dir_all(&dir)?;
             let cfg = config::load(&dir);
-            let state = store::LopioState::new(dir, cfg);
+            let state = store::LopioState::new(dir, cfg, app.handle());
             let loaded = state.load_action_log();
             if !loaded.is_empty() {
                 *state.actions.lock().unwrap() = loaded;

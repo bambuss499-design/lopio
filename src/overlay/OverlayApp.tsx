@@ -75,12 +75,12 @@ function OverlayApp() {
 
       <div className="overlay-foot">
         <button
-          className={`btn btn-icon ${app.assistantState === "listening" ? "mic-btn listening" : ""}`}
+          className={`btn btn-icon ${app.listening || app.assistantState === "listening" ? "mic-btn listening" : ""}`}
           title={app.assistantState === "listening" ? "Stop listening" : "Talk"}
           onClick={() =>
-            void (app.assistantState === "listening"
-              ? api.stopListening()
-              : api.startListening(config?.handsFree ? "handsfree" : "ptt"))
+            void (app.listening || app.assistantState === "listening"
+              ? app.stopListening()
+              : app.startListening(config?.handsFree ? "handsfree" : "ptt"))
           }
         >
           <IconMic />

@@ -23,7 +23,7 @@ export function MainScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
   const app = useApp();
   const { config, models } = app;
   const [input, setInput] = useState("");
-  const [listening, setListening] = useState(false);
+  const listening = app.listening;
   const transcriptEnd = useRef<HTMLDivElement>(null);
 
   const modelLabel = useMemo(() => {
@@ -44,11 +44,9 @@ export function MainScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
   const micActive = listening || app.assistantState === "listening";
   const toggleListening = async () => {
     if (micActive) {
-      await api.stopListening();
-      setListening(false);
+      await app.stopListening();
     } else {
-      const res = await api.startListening(app.config?.handsFree ? "handsfree" : "ptt");
-      setListening(res.ok);
+      await app.startListening(app.config?.handsFree ? "handsfree" : "ptt");
     }
   };
 

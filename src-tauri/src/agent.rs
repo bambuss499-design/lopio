@@ -99,6 +99,10 @@ async fn turn(app: &AppHandle, user_text: String) -> Result<(), String> {
     let caps = resolve_caps(&state).await;
     let system = prompt::build_system_prompt(&cfg, &caps);
     let tool_defs = tools::tool_defs(&cfg, &caps);
+    // Speak live only when no tool round can interrupt the text; otherwise
+    // wait for the final (honesty-checked) reply.
+    let live_speak = tool_defs.is_empty();
+    state.voice.lock().unwrap().halt();
 
     // History already excludes the system prompt (spec) and the UI renders
     // only user text, assistant replies and action lines.
@@ -151,6 +155,9 @@ async fn turn(app: &AppHandle, user_text: String) -> Result<(), String> {
                     buffered.push_str(chunk);
                 } else {
                     emit_delta(&app_delta, chunk);
+                    if live_speak {
+                        state.voice.lock().unwrap().say_chunk(chunk);
+                    }
                 }
             },
             || state.stopped(),
@@ -176,6 +183,9 @@ async fn turn(app: &AppHandle, user_text: String) -> Result<(), String> {
                                 buffered.push_str(chunk);
                             } else {
                                 emit_delta(&app_delta, chunk);
+                                if live_speak {
+                                    state.voice.lock().unwrap().say_chunk(chunk);
+                                }
                             }
                         },
                         || state.stopped(),
@@ -287,6 +297,11 @@ async fn turn(app: &AppHandle, user_text: String) -> Result<(), String> {
                     false,
                     Some(violation.reason().to_string()),
                 );
+                {
+                    let voice = state.voice.lock().unwrap();
+                    voice.say_chunk(&fallback);
+                    voice.say_flush();
+                }
                 emit_message(app, &fallback, &actions);
                 return Ok(());
             }
@@ -297,6 +312,13 @@ async fn turn(app: &AppHandle, user_text: String) -> Result<(), String> {
             let mut hist = state.history.lock().unwrap();
             hist.extend(pending.drain(..));
             hist.push(json!({ "role": "assistant", "content": text }));
+        }
+        {
+            let voice = state.voice.lock().unwrap();
+            if buffer || !live_speak {
+                voice.say_chunk(&text);
+            }
+            voice.say_flush();
         }
         emit_message(app, &text, &actions);
         return Ok(());

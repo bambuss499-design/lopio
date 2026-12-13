@@ -572,6 +572,38 @@ pub async fn chat_stream(
     Ok(outcome)
 }
 
+/// POST /v1/audio/speech — raw audio bytes (docs: response body is the audio).
+pub async fn tts(
+    key: &str,
+    text: &str,
+    voice: &str,
+    speed: f64,
+) -> Result<Vec<u8>, ApiError> {
+    let client = http_client()?;
+    let body = json!({
+        "model": "xkiro-voice",
+        "input": text,
+        "voice": voice,
+        "speed": speed,
+        "response_format": "mp3"
+    });
+    let res = auth_header(client.post(format!("{BASE_URL}/audio/speech")), key)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| ApiError::Network(e.to_string()))?;
+    let status = res.status();
+    if !status.is_success() {
+        let headers = res.headers().clone();
+        let text = res.text().await.unwrap_or_default();
+        return Err(parse_error_body(status, &headers, &text));
+    }
+    res.bytes()
+        .await
+        .map(|b| b.to_vec())
+        .map_err(|e| ApiError::Network(e.to_string()))
+}
+
 /// Non-streaming helper for small requests (search/fetch/test).
 pub async fn post_json(key: &str, path: &str, body: &Value) -> Result<Value, ApiError> {
     let client = http_client()?;

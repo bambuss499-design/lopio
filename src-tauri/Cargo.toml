@@ -23,6 +23,9 @@ futures-util = "0.3"
 rustrict = "0.7"
 unicode-normalization = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+rodio = "0.20"
+cpal = "0.15"
+whisper-rs = "0.14"
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Security_Credentials",
