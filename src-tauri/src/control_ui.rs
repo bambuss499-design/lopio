@@ -105,7 +105,8 @@ fn register_class(name: &str) {
         let mut wc: WNDCLASSEXW = std::mem::zeroed();
         wc.cbSize = std::mem::size_of::<WNDCLASSEXW>() as u32;
         wc.lpfnWndProc = Some(wnd_proc);
-        wc.hInstance = GetModuleHandleW(PCWSTR::null()).unwrap_or_default();
+        let module = GetModuleHandleW(PCWSTR::null()).unwrap_or_default();
+        wc.hInstance = HINSTANCE(module.0);
         wc.hCursor = LoadCursorW(HINSTANCE::default(), IDC_ARROW).unwrap_or_default();
         wc.lpszClassName = PCWSTR(wide.as_ptr());
         let _ = RegisterClassExW(&wc);
@@ -131,7 +132,10 @@ fn create_layered_window(class: &str, w: i32, h: i32) -> Result<HWND, String> {
             h,
             HWND::default(),
             HMENU::default(),
-            GetModuleHandleW(PCWSTR::null()).unwrap_or_default(),
+            {
+                let module = GetModuleHandleW(PCWSTR::null()).unwrap_or_default();
+                HINSTANCE(module.0)
+            },
             None,
         )
         .map_err(|e| e.to_string())
