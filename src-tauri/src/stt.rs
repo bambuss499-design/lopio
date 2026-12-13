@@ -196,7 +196,8 @@ impl SttHandle {
     ) -> (SttHandle, mpsc::Sender<Vec<f32>>) {
         let (cmd_tx, cmd_rx) = mpsc::channel::<SttCmd>();
         let (audio_tx, audio_rx) = mpsc::channel::<Vec<f32>>();
-        let handle = SttHandle { cmd_tx };
+        let active = Arc::new(AtomicBool::new(false));
+        let handle = SttHandle { cmd_tx, active: active.clone() };
         let worker_tx = audio_tx.clone();
         std::thread::spawn(move || {
             let mut worker = Worker::new(app, cmd_rx, audio_rx, worker_tx, tts_active, active);
