@@ -421,7 +421,7 @@ mod tests {
         let cyrillic = "f\u{0430}gg\u{043E}t"; // fаggоt
         assert!(!is_name_allowed(cyrillic), "cyrillic look-alikes blocked");
         // Circled letters spelling "faggot": f a g g o t
-        let circled = "\u{24D5}\u{24D0}\u{24D2}\u{24D2}\u{24DE}\u{24E3}";
+        let circled = "\u{24D5}\u{24D0}\u{24D6}\u{24D6}\u{24DE}\u{24E3}";
         assert!(!is_name_allowed(circled), "circled letters blocked");
         // Fullwidth.
         assert!(!is_name_allowed("\u{FF4E}\u{FF49}\u{FF47}\u{FF47}\u{FF45}\u{FF52}"));
