@@ -12,7 +12,7 @@ pub fn esc_pressed() -> bool {
 }
 
 pub fn left_button_down() -> bool {
-    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) & 0x8000 != 0 }
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000 != 0 }
 }
 
 /// Stop instantly when the user presses Esc or grabs the mouse.
