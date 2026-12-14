@@ -81,8 +81,6 @@ jobs:
 
       - name: Build Windows installer
         shell: bash
-        env:
-          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
           set +e
           set -o pipefail
@@ -103,6 +101,7 @@ jobs:
           exit $status
         env:
           CARGO_TERM_COLOR: always
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
