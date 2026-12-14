@@ -88,9 +88,15 @@ fn monitor_rect(index: Option<u32>) -> Result<MonitorInfo, String> {
             .find(|m| m.index == i)
             .ok_or_else(|| format!("Monitor {i} not found")),
         None => Ok(list
-            .into_iter()
+            .iter()
             .find(|m| m.primary)
-            .unwrap_or_else(|| list.into_iter().next().unwrap())),
+            .or_else(|| list.first())
+            .copied()
+            .unwrap_or(MonitorInfo {
+                index: 0,
+                rect: (0, 0, 1920, 1080),
+                primary: true,
+            })),
     }
 }
 
