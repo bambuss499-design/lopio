@@ -66,6 +66,10 @@ jobs:
           echo "CL=$MSVC_FIX" >> "$GITHUB_ENV"
           # stale cmake caches skip reconfigure (always_configure(false))
           rm -rf src-tauri/target/release/build/espeak-rs-sys-* src-tauri/target/debug/build/espeak-rs-sys-*
+          # ort-sys copy-dylibs places DLLs in target/<profile>/{,examples,deps}
+          # and fs::copy fails if those dirs do not exist yet
+          mkdir -p src-tauri/target/release/examples src-tauri/target/release/deps \
+                   src-tauri/target/debug/examples src-tauri/target/debug/deps
 
       - name: Rust tests (unit tests, e.g. name filter)
         shell: bash
