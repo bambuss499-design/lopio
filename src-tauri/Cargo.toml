@@ -30,6 +30,10 @@ png = "0.17"
 base64 = "0.22"
 # Offline voice fallback: Kokoro 82M (bm_george) via the kokoros crate
 kokoros = { git = "https://github.com/lucasjinreal/Kokoros", package = "kokoros" }
+# Pin ort exactly: kokoros was written against rc.11; newer rcs changed
+# SessionBuilder::new(). The kokoros lockfile pins this too, but git deps
+# resolve against our own lock.
+ort = "=2.0.0-rc.11"
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
