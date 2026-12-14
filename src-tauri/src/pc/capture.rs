@@ -180,11 +180,13 @@ pub fn capture(index: Option<u32>) -> Result<Capture, String> {
 
 pub fn to_png(c: &Capture) -> Result<Vec<u8>, String> {
     let mut buf = Vec::new();
-    let mut enc = png::Encoder::new(&mut buf, c.width, c.height);
-    enc.set_color(png::ColorType::Rgba);
-    enc.set_depth(png::BitDepth::Eight);
-    let mut writer = enc.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(&c.rgba).map_err(|e| e.to_string())?;
+    {
+        let mut enc = png::Encoder::new(&mut buf, c.width, c.height);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().map_err(|e| e.to_string())?;
+        writer.write_image_data(&c.rgba).map_err(|e| e.to_string())?;
+    }
     Ok(buf)
 }
 
