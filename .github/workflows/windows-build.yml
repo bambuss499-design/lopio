@@ -74,6 +74,7 @@ jobs:
       - name: Diagnose dylib layout
         shell: bash
         run: |
+          set +e
           {
             echo "### dylib layout"
             echo '```'
