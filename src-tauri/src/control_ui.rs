@@ -287,7 +287,9 @@ fn start_glow() {
 }
 
 fn glow_thread(rx: Receiver<UiCmd>) {
-    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
     register_class("LopioGlow");
     let (vx, vy, vw, vh) = virtual_screen();
     let hwnd = match create_layered_window("LopioGlow", vw, vh) {
@@ -404,7 +406,7 @@ unsafe fn draw_cursor_base(dib: &Dib, name: &str) {
     // Name tag to the right of the arrow.
     let tag_x = 24;
     let tag_y = 30;
-    let text: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut text: Vec<u16> = name.encode_utf16().collect();
     let text_len = text.len().saturating_sub(1) as i32;
     let mut rect = RECT {
         left: tag_x + 10,
@@ -486,7 +488,9 @@ fn start_cursor() {
 }
 
 fn cursor_thread(rx: Receiver<UiCmd>) {
-    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
     register_class("LopioCursor");
     let hwnd = match create_layered_window("LopioCursor", CURSOR_W, CURSOR_H) {
         Ok(h) => h,
