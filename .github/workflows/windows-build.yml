@@ -27,6 +27,7 @@ jobs:
             src-tauri/target
             ~/.cargo/registry
             ~/.cargo/git
+            C:/Users/runneradmin/AppData/Local/ort.pyke.io
           key: cargo-win-${{ github.sha }}
           restore-keys: |
             cargo-win-
@@ -70,6 +71,14 @@ jobs:
           # and fs::copy fails if those dirs do not exist yet
           mkdir -p src-tauri/target/release/examples src-tauri/target/release/deps \
                    src-tauri/target/debug/examples src-tauri/target/debug/deps
+          # ort-sys copy_dylibs panics on its deps/ copy for reasons the runner
+          # does not explain; pre-created files make it skip (exists() guard).
+          # Real DLLs from the dist cache replace these before bundling.
+          for d in src-tauri/target/release src-tauri/target/release/examples src-tauri/target/release/deps; do
+            for f in onnxruntime.dll DirectML.dll onnxruntime_providers_shared.dll onnxruntime_providers_dml.dll; do
+              touch "$d/$f"
+            done
+          done
 
       - name: Diagnose dylib layout
         shell: bash
@@ -117,6 +126,7 @@ jobs:
                 echo "DIAG dlls: $(find src-tauri/target -maxdepth 5 -name '*.dll' 2>/dev/null | tr '\n' ' ')"
                 echo "DIAG dfbin: $(find "$LOCALAPPDATA" "$HOME/.cache" -maxdepth 8 -type d -name dfbin 2>/dev/null | tr '\n' ' ')"
                 echo "DIAG directml: $(find "$LOCALAPPDATA" "$HOME/.cache" src-tauri/target -maxdepth 12 -name 'DirectML.dll' 2>/dev/null | tr '\n' ' ')"
+                echo "DIAG dfbin files: $(ls "$LOCALAPPDATA"/ort.pyke.io/dfbin/*/*/ 2>/dev/null | tr '\n' ' ')"
               } | head -8 | while IFS= read -r line; do
                 echo "::error::${line}"
               done
@@ -138,7 +148,20 @@ jobs:
             src-tauri/target
             ~/.cargo/registry
             ~/.cargo/git
+            C:/Users/runneradmin/AppData/Local/ort.pyke.io
           key: cargo-win-${{ github.sha }}
+
+      - name: Stage real ONNX runtime DLLs
+        shell: bash
+        run: |
+          set +e
+          for d in "$LOCALAPPDATA"/ort.pyke.io/dfbin/*/*/; do
+            for f in "$d"/*.dll; do
+              [ -f "$f" ] || continue
+              cp -f "$f" src-tauri/target/release/ 2>/dev/null
+            done
+          done
+          ls -la src-tauri/target/release/*.dll >> "$GITHUB_STEP_SUMMARY" 2>&1
 
       - name: Build Windows installer
         shell: bash
