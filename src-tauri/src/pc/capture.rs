@@ -91,7 +91,7 @@ fn monitor_rect(index: Option<u32>) -> Result<MonitorInfo, String> {
             .iter()
             .find(|m| m.primary)
             .or_else(|| list.first())
-            .copied()
+            .cloned()
             .unwrap_or(MonitorInfo {
                 index: 0,
                 rect: (0, 0, 1920, 1080),
