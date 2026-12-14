@@ -93,13 +93,15 @@ pub fn create(app: &mut App) -> tauri::Result<()> {
 fn physical_overlay_size(app: &App) -> (i32, i32) {
     let scale = app
         .primary_monitor()
+        .ok()
+        .flatten()
         .map(|m| m.scale_factor())
         .unwrap_or(1.0);
     ((OVERLAY_W * scale) as i32, (OVERLAY_H * scale) as i32)
 }
 
 fn primary_physical_size(app: &App) -> (i32, i32) {
-    match app.primary_monitor() {
+    match app.primary_monitor().ok().flatten() {
         Some(m) => (m.size().width as i32, m.size().height as i32),
         None => (1920, 1080),
     }
