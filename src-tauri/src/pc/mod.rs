@@ -8,7 +8,7 @@ pub mod uia;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE, VK_LBUTTON};
 
 pub fn esc_pressed() -> bool {
-    unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) & 0x8000 != 0 }
+    unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) as u16 & 0x8000 != 0 }
 }
 
 pub fn left_button_down() -> bool {
