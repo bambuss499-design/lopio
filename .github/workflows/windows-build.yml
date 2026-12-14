@@ -74,7 +74,11 @@ jobs:
           # ort-sys copy_dylibs panics on its deps/ copy for reasons the runner
           # does not explain; pre-created files make it skip (exists() guard).
           # Real DLLs from the dist cache replace these before bundling.
-          for d in src-tauri/target/release src-tauri/target/release/examples src-tauri/target/release/deps; do
+          for d in src-tauri/target/release src-tauri/target/release/examples src-tauri/target/release/deps \
+                   src-tauri/target/release/build src-tauri/target/release/build/examples src-tauri/target/release/build/deps \
+                   src-tauri/target/debug src-tauri/target/debug/examples src-tauri/target/debug/deps \
+                   src-tauri/target/debug/build src-tauri/target/debug/build/examples src-tauri/target/debug/build/deps; do
+            mkdir -p "$d"
             for f in onnxruntime.dll DirectML.dll onnxruntime_providers_shared.dll onnxruntime_providers_dml.dll; do
               touch "$d/$f"
             done
