@@ -54,7 +54,10 @@ jobs:
           #define __has_include(x) 0
           #endif
           H
-          MSVC_FIX="/FI$(cygpath -m .)/msvc-compat.h"
+          WS=$(pwd -W 2>/dev/null || pwd)
+          WS=${WS//\\//}
+          MSVC_FIX="/FI${WS}/msvc-compat.h"
+          echo "::notice::compat-fix pwd=[$(pwd)] ws=[$WS] fix=[$MSVC_FIX]"
           echo "CFLAGS=$MSVC_FIX" >> "$GITHUB_ENV"
           # cl.exe reads CL directly — survives cmake-rs env handling
           echo "CL=$MSVC_FIX" >> "$GITHUB_ENV"
