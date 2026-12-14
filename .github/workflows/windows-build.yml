@@ -54,7 +54,12 @@ jobs:
           #define __has_include(x) 0
           #endif
           H
-          echo "CFLAGS=/FI$(cygpath -m .)/msvc-compat.h" >> "$GITHUB_ENV"
+          MSVC_FIX="/FI$(cygpath -m .)/msvc-compat.h"
+          echo "CFLAGS=$MSVC_FIX" >> "$GITHUB_ENV"
+          # cl.exe reads CL directly — survives cmake-rs env handling
+          echo "CL=$MSVC_FIX" >> "$GITHUB_ENV"
+          # stale cmake caches skip reconfigure (always_configure(false))
+          rm -rf src-tauri/target/release/build/espeak-rs-sys-* src-tauri/target/debug/build/espeak-rs-sys-*
 
       - name: Rust tests (unit tests, e.g. name filter)
         shell: bash
