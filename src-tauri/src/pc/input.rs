@@ -60,7 +60,7 @@ pub fn cursor_pos() -> (i32, i32) {
 }
 
 fn esc_down() -> bool {
-    unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) & 0x8000 != 0 }
+    unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) as u16 & 0x8000 != 0 }
 }
 
 /// Ease-out cubic.
