@@ -62,6 +62,10 @@ jobs:
               | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^--$' | head -40 | while IFS= read -r line; do
               echo "::error::${line}"
             done
+            echo "::error::---- tail of cargo-test.log ----"
+            tail -25 cargo-test.log | sed 's/\x1b\[[0-9;]*m//g' | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
             {
               echo "### cargo test failed"
               echo '```'
