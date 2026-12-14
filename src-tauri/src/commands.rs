@@ -426,8 +426,8 @@ async fn ensure_model(app: &AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn kokoro_status() -> Value {
-    let (state, percent) = crate::voice::kokoro_state();
+pub fn kokoro_status(app: AppHandle) -> Value {
+    let (state, percent) = crate::voice::kokoro_state(&app);
     json!({ "state": state, "percent": percent })
 }
 

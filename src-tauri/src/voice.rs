@@ -287,7 +287,7 @@ async fn synth_and_speak(app: &AppHandle, play: &PlayerHandle, sentence: &str) {
     }
     if offline {
         // Local Kokoro (bm_george) — no network needed once the model is downloaded.
-        match kokoro_synth(sentence, speed as f32).await {
+        match kokoro_synth(app, sentence, speed as f32).await {
             Ok((pcm, rate)) => play.speak(wav_bytes(&pcm, rate)),
             Err(e) => {
                 let _ = app.emit(
@@ -361,25 +361,32 @@ static KO_STATE: AtomicU8 = AtomicU8::new(0); // 0 idle, 1 downloading, 2 ready,
 static KO_PCT: AtomicU32 = AtomicU32::new(0);
 static KO_ONCE: tokio::sync::OnceCell<kokoros::tts::koko::TTSKoko> = tokio::sync::OnceCell::const_new();
 
-pub fn kokoro_dir() -> std::path::PathBuf {
-    crate::credentials::data_dir().join("lopio-voice")
+pub fn kokoro_dir(app: &tauri::AppHandle) -> std::path::PathBuf {
+    use tauri::Manager;
+    app.path()
+        .app_config_dir()
+        .map(|p| p.join("lopio-voice"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("lopio-voice"))
 }
 
-fn kokoro_model() -> std::path::PathBuf {
-    kokoro_dir().join("kokoro-v1.0.onnx")
+fn kokoro_model(app: &tauri::AppHandle) -> std::path::PathBuf {
+    kokoro_dir(app).join("kokoro-v1.0.onnx")
 }
 
-fn kokoro_voices() -> std::path::PathBuf {
-    kokoro_dir().join("voices-v1.0.bin")
+fn kokoro_voices(app: &tauri::AppHandle) -> std::path::PathBuf {
+    kokoro_dir(app).join("voices-v1.0.bin")
 }
 
-pub fn kokoro_ready() -> bool {
-    kokoro_model().exists() && kokoro_voices().exists()
+pub fn kokoro_ready(app: &tauri::AppHandle) -> bool {
+    kokoro_model(app).exists() && kokoro_voices(app).exists()
 }
 
-pub fn kokoro_state() -> (u8, u32) {
+pub fn kokoro_state(app: &tauri::AppHandle) -> (u8, u32) {
     let s = KO_STATE.load(std::sync::atomic::Ordering::Relaxed);
-    (if s == 0 && kokoro_ready() { 2 } else { s }, KO_PCT.load(std::sync::atomic::Ordering::Relaxed))
+    (
+        if s == 0 && kokoro_ready(app) { 2 } else { s },
+        KO_PCT.load(std::sync::atomic::Ordering::Relaxed),
+    )
 }
 
 fn ko_emit(app: &tauri::AppHandle, state: u8, percent: u32) {
@@ -393,7 +400,7 @@ fn ko_emit(app: &tauri::AppHandle, state: u8, percent: u32) {
 /// Download the Kokoro model + voices with progress events ("kokoro-progress").
 pub async fn kokoro_prepare(app: tauri::AppHandle) -> Result<(), String> {
     use std::sync::atomic::Ordering;
-    if kokoro_ready() {
+    if kokoro_ready(&app) {
         KO_STATE.store(2, Ordering::Relaxed);
         ko_emit(&app, 2, 100);
         return Ok(());
@@ -403,10 +410,10 @@ pub async fn kokoro_prepare(app: tauri::AppHandle) -> Result<(), String> {
     }
     KO_PCT.store(0, Ordering::Relaxed);
     ko_emit(&app, 1, 0);
-    let dir = kokoro_dir();
+    let dir = kokoro_dir(&app);
     let _ = std::fs::create_dir_all(&dir);
-    let model = kokoro_model();
-    let voices = kokoro_voices();
+    let model = kokoro_model(&app);
+    let voices = kokoro_voices(&app);
     let res = async {
         dl(
             &app,
@@ -476,15 +483,20 @@ async fn dl(app: &tauri::AppHandle, url: &str, dest: &std::path::Path, base: u32
 }
 
 /// Synthesize one sentence with Kokoro → (u16 PCM, sample rate).
-pub async fn kokoro_synth(text: &str, speed: f32) -> Result<(Vec<u16>, u32), String> {
-    if !kokoro_ready() {
+pub async fn kokoro_synth(
+    app: &tauri::AppHandle,
+    text: &str,
+    speed: f32,
+) -> Result<(Vec<u16>, u32), String> {
+    if !kokoro_ready(app) {
         return Err("offline voice model not downloaded yet".into());
     }
+    let model = kokoro_model(app);
+    let voices = kokoro_voices(app);
     let tts = KO_ONCE
         .get_or_init(|| async {
-            let model = kokoro_model();
-            let voices = kokoro_voices();
-            kokoros::tts::koko::TTSKoko::new(&model.to_string_lossy(), &voices.to_string_lossy()).await
+            kokoros::tts::koko::TTSKoko::new(&model.to_string_lossy(), &voices.to_string_lossy())
+                .await
         })
         .await;
     let f32_samples = tts
