@@ -58,12 +58,7 @@ jobs:
           cargo test --manifest-path src-tauri/Cargo.toml --release 2>&1 | tee cargo-test.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            grep -A10 -E "^error(\[|:)|panicked at|^failures:|assertion|CMake Error|process didn|^Caused by" cargo-test.log \
-              | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^--$' | head -40 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
-            echo "::error::---- tail of cargo-test.log ----"
-            tail -25 cargo-test.log | sed 's/\x1b\[[0-9;]*m//g' | while IFS= read -r line; do
+            tail -12 cargo-test.log | sed 's/\x1b\[[0-9;]*m//g' | while IFS= read -r line; do
               echo "::error::${line}"
             done
             {
@@ -93,8 +88,7 @@ jobs:
           npx tauri build 2>&1 | tee cargo-build.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            grep -E "error(\[|:)|--> src|panicked at|FAILED|failures:|assertion|CMake Error|process didn|^Caused by" cargo-build.log \
-              | sed 's/\x1b\[[0-9;]*m//g' | head -14 | while IFS= read -r line; do
+            tail -12 cargo-build.log | sed 's/\x1b\[[0-9;]*m//g' | while IFS= read -r line; do
               echo "::error::${line}"
             done
             {
