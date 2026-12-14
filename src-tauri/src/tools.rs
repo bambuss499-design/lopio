@@ -25,7 +25,7 @@ pub fn tool_defs(_cfg: &AppConfig, caps: &ModelCaps) -> Vec<Value> {
     if !caps.tools {
         return Vec::new();
     }
-    let defs = vec![
+    let mut defs = vec![
         json!({
             "type": "function",
             "function": {
