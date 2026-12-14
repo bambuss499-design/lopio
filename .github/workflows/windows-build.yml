@@ -84,24 +84,6 @@ jobs:
             done
           done
 
-      - name: Diagnose dylib layout
-        shell: bash
-        run: |
-          set +e
-          {
-            echo "### dylib layout"
-            echo '```'
-            ls -la src-tauri/target/release/ 2>/dev/null | head -30
-            echo "-- examples:"; ls -la src-tauri/target/release/examples 2>/dev/null | head -8
-            echo "-- deps:"; ls -la src-tauri/target/release/deps 2>/dev/null | head -8
-            echo "-- dlls under target:"; find src-tauri/target -maxdepth 5 -name "*.dll" 2>/dev/null | head -20
-            echo "-- ort-sys out dirs:"; ls -d src-tauri/target/release/build/ort-sys-* 2>/dev/null
-            echo "-- cache dfbin:"; find "$LOCALAPPDATA" -maxdepth 6 -type d -name "dfbin" 2>/dev/null
-            find "$HOME/.cache" -maxdepth 6 -type d -name "dfbin" 2>/dev/null
-            echo "-- DirectML anywhere:"; find "$LOCALAPPDATA" "$HOME" -maxdepth 9 -name "DirectML.dll" 2>/dev/null | head -6
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Rust tests (unit tests, e.g. name filter)
         shell: bash
         env:
