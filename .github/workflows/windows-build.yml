@@ -43,6 +43,19 @@ jobs:
       - name: Frontend typecheck + build
         run: npm run build
 
+      - name: MSVC compat header (espeak-ng uses GCC-only __has_include_next)
+        shell: bash
+        run: |
+          cat > msvc-compat.h <<'H'
+          #ifndef __has_include_next
+          #define __has_include_next(x) 0
+          #endif
+          #ifndef __has_include
+          #define __has_include(x) 0
+          #endif
+          H
+          echo "CFLAGS=/FI$(cygpath -m .)/msvc-compat.h" >> "$GITHUB_ENV"
+
       - name: Rust tests (unit tests, e.g. name filter)
         shell: bash
         env:
