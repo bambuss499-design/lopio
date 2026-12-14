@@ -120,14 +120,11 @@ jobs:
               done
             else
               {
+                grep -A6 "panicked at" cargo-test.log | sed 's/\x1b\[[0-9;]*m//g' | head -7
                 echo "DIAG release: $(ls src-tauri/target/release 2>&1 | tr '\n' ' ')"
-                echo "DIAG examples: $(ls src-tauri/target/release/examples 2>&1 | tr '\n' ' ')"
                 echo "DIAG deps: $(ls src-tauri/target/release/deps 2>&1 | tr '\n' ' ')"
-                echo "DIAG dlls: $(find src-tauri/target -maxdepth 5 -name '*.dll' 2>/dev/null | tr '\n' ' ')"
-                echo "DIAG dfbin: $(find "$LOCALAPPDATA" "$HOME/.cache" -maxdepth 8 -type d -name dfbin 2>/dev/null | tr '\n' ' ')"
-                echo "DIAG directml: $(find "$LOCALAPPDATA" "$HOME/.cache" src-tauri/target -maxdepth 12 -name 'DirectML.dll' 2>/dev/null | tr '\n' ' ')"
                 echo "DIAG dfbin files: $(ls "$LOCALAPPDATA"/ort.pyke.io/dfbin/*/*/ 2>/dev/null | tr '\n' ' ')"
-              } | head -8 | while IFS= read -r line; do
+              } | head -10 | while IFS= read -r line; do
                 echo "::error::${line}"
               done
             fi
