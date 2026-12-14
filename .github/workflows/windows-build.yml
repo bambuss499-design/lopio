@@ -50,20 +50,22 @@ jobs:
           # audiopus_sys (via kokoros) builds an old bundled Opus; CMake 4 on the
           # runners refuses cmake_minimum_required < 3.5 without this policy floor.
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+          # espeak-rs-sys runs bindgen; point clang-sys at the runner's LLVM.
+          LIBCLANG_PATH: "C:\\Program Files\\LLVM\\bin"
         run: |
           set +e
           set -o pipefail
           cargo test --manifest-path src-tauri/Cargo.toml --release 2>&1 | tee cargo-test.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            grep -A10 -E "^error(\[|:)|panicked at|^failures:|assertion|CMake Error|process didn" cargo-test.log \
+            grep -A10 -E "^error(\[|:)|panicked at|^failures:|assertion|CMake Error|process didn|^Caused by" cargo-test.log \
               | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^--$' | head -40 | while IFS= read -r line; do
               echo "::error::${line}"
             done
             {
               echo "### cargo test failed"
               echo '```'
-              sed 's/\x1b\[[0-9;]*m//g' < cargo-test.log | grep -B3 -A10 -E "error(\[|:)|panicked at|FAILED|failures:|assertion" | head -200
+              sed 's/\x1b\[[0-9;]*m//g' < cargo-test.log | grep -B3 -A40 -E "error(\[|:)|panicked at|FAILED|failures:|assertion|CMake Error|process didn|^Caused by" | head -300
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -87,14 +89,14 @@ jobs:
           npx tauri build 2>&1 | tee cargo-build.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            grep -E "error(\[|:)|--> src|panicked at|FAILED|failures:|assertion|CMake Error|process didn" cargo-build.log \
+            grep -E "error(\[|:)|--> src|panicked at|FAILED|failures:|assertion|CMake Error|process didn|^Caused by" cargo-build.log \
               | sed 's/\x1b\[[0-9;]*m//g' | head -14 | while IFS= read -r line; do
               echo "::error::${line}"
             done
             {
               echo "### tauri build failed"
               echo '```'
-              grep -B3 -A10 -E "error(\[|:)|panicked at|FAILED|failures:|CMake Error|process didn" cargo-build.log | head -180
+              grep -B3 -A40 -E "error(\[|:)|panicked at|FAILED|failures:|CMake Error|process didn|^Caused by" cargo-build.log | head -260
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -102,6 +104,7 @@ jobs:
         env:
           CARGO_TERM_COLOR: always
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+          LIBCLANG_PATH: "C:\\Program Files\\LLVM\\bin"
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
