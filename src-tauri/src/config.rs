@@ -92,6 +92,8 @@ pub struct AppConfig {
     pub hands_free: bool,
     pub push_to_talk_key: String,
     pub tts_muted: bool,
+    /// Speak with the local Kokoro model (bm_george) instead of xKiro TTS.
+    pub voice_offline: bool,
     pub web_access: WebAccess,
     pub overlay: OverlayConfig,
     pub mic_device_id: Option<String>,
@@ -118,6 +120,7 @@ impl Default for AppConfig {
             hands_free: false,
             push_to_talk_key: "F9".into(),
             tts_muted: false,
+            voice_offline: false,
             web_access: WebAccess::Ask,
             overlay: OverlayConfig::default(),
             mic_device_id: None,

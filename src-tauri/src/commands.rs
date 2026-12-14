@@ -426,6 +426,20 @@ async fn ensure_model(app: &AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+pub fn kokoro_status() -> Value {
+    let (state, percent) = crate::voice::kokoro_state();
+    json!({ "state": state, "percent": percent })
+}
+
+#[tauri::command]
+pub async fn kokoro_prepare(app: AppHandle) -> Value {
+    match crate::voice::kokoro_prepare(app).await {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
+}
+
+#[tauri::command]
 pub async fn preview_voice(app: AppHandle, voice_id: String) -> Value {
     match crate::voice::preview_voice(&app, &voice_id).await {
         Ok(()) => json!({ "ok": true }),

@@ -69,6 +69,7 @@ export interface AppConfig {
   handsFree: boolean;
   pushToTalkKey: string;
   ttsMuted: boolean;
+  voiceOffline: boolean;
   webAccess: WebAccess;
   overlay: OverlayConfig;
   micDeviceId: string | null;
@@ -120,6 +121,7 @@ export interface MicDevice {
 
 /** Events pushed from Rust (Tauri event names on the right). */
 export interface LopioEvents {
+  "kokoro-progress": { state: number; percent: number };
   history: { messages: ChatMessage[] };
   state: { state: AssistantState };
   audio_level: { level: number; source: "mic" | "tts" };

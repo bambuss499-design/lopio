@@ -79,6 +79,8 @@ pub fn run() {
             commands::overlay_set_hide_from_capture,
             commands::overlay_expand,
             commands::preview_voice,
+            commands::kokoro_status,
+            commands::kokoro_prepare,
             commands::mic_test_start,
             commands::mic_test_stop,
             commands::get_mic_devices,

@@ -18,7 +18,7 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.12", features = ["json", "stream"] }
-tokio = { version = "1", features = ["sync", "time", "macros"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "fs", "io-util"] }
 futures-util = "0.3"
 rustrict = "0.7"
 unicode-normalization = "0.1"
@@ -28,6 +28,8 @@ cpal = "0.15"
 whisper-rs = "0.14"
 png = "0.17"
 base64 = "0.22"
+# Offline voice fallback: Kokoro 82M (bm_george) via the kokoros crate
+kokoros = { git = "https://github.com/lucasjinreal/Kokoros", package = "kokoros" }
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

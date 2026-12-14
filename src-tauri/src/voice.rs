@@ -270,7 +270,7 @@ impl VoiceState {
 
 async fn synth_and_speak(app: &AppHandle, play: &PlayerHandle, sentence: &str) {
     let state = app.state::<LopioState>();
-    let (key, voice_id, speed, muted, mode_is_text) = {
+    let (key, voice_id, speed, muted, mode_is_text, offline) = {
         let cfg = state.config.lock().unwrap();
         let key = state.api_key.lock().unwrap().clone();
         (
@@ -279,9 +279,23 @@ async fn synth_and_speak(app: &AppHandle, play: &PlayerHandle, sentence: &str) {
             cfg.voice_speed,
             cfg.tts_muted,
             matches!(cfg.mode, crate::config::Mode::Text),
+            cfg.voice_offline,
         )
     };
     if muted || mode_is_text {
+        return;
+    }
+    if offline {
+        // Local Kokoro (bm_george) — no network needed once the model is downloaded.
+        match kokoro_synth(sentence, speed as f32).await {
+            Ok((pcm, rate)) => play.speak(wav_bytes(&pcm, rate)),
+            Err(e) => {
+                let _ = app.emit(
+                    "notice",
+                    json!({ "text": format!("Offline voice: {e}") }),
+                );
+            }
+        }
         return;
     }
     let Some(key) = key else { return };
@@ -291,6 +305,28 @@ async fn synth_and_speak(app: &AppHandle, play: &PlayerHandle, sentence: &str) {
             let _ = app.emit("notice", json!({ "text": format!("Voice: {e}") }));
         }
     }
+}
+
+/// Minimal 16-bit mono PCM WAV wrapper so the existing player can play raw Kokoro output.
+fn wav_bytes(pcm: &[u16], rate: u32) -> Vec<u8> {
+    let data_len = (pcm.len() * 2) as u32;
+    let mut w = Vec::with_capacity(44 + pcm.len() * 2);
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + data_len).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    w.extend_from_slice(&1u16.to_le_bytes()); // mono
+    w.extend_from_slice(&rate.to_le_bytes());
+    w.extend_from_slice(&(rate * 2).to_le_bytes()); // byte rate
+    w.extend_from_slice(&2u16.to_le_bytes()); // block align
+    w.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&data_len.to_le_bytes());
+    for &s in pcm {
+        w.extend_from_slice(&s.to_le_bytes());
+    }
+    w
 }
 
 /// One-off preview of a voice (Settings / onboarding).
@@ -312,4 +348,151 @@ pub async fn preview_voice(app: &AppHandle, voice_id: &str) -> Result<(), String
     voice.halt();
     voice.player.speak(bytes);
     Ok(())
+}
+
+// ─── Kokoro offline TTS (bm_george) ────────────────────────────────────
+// Local fallback when xKiro is unreachable or offline mode is on.
+// Model files (kokoro-v1.0.onnx ~310 MB + voices-v1.0.bin) download on
+// demand from the kokoro-onnx releases and live in the app data dir.
+
+use std::sync::atomic::{AtomicU32, AtomicU8};
+
+static KO_STATE: AtomicU8 = AtomicU8::new(0); // 0 idle, 1 downloading, 2 ready, 3 error
+static KO_PCT: AtomicU32 = AtomicU32::new(0);
+static KO_ONCE: tokio::sync::OnceCell<kokoros::tts::koko::TTSKoko> = tokio::sync::OnceCell::const_new();
+
+pub fn kokoro_dir() -> std::path::PathBuf {
+    crate::credentials::data_dir().join("lopio-voice")
+}
+
+fn kokoro_model() -> std::path::PathBuf {
+    kokoro_dir().join("kokoro-v1.0.onnx")
+}
+
+fn kokoro_voices() -> std::path::PathBuf {
+    kokoro_dir().join("voices-v1.0.bin")
+}
+
+pub fn kokoro_ready() -> bool {
+    kokoro_model().exists() && kokoro_voices().exists()
+}
+
+pub fn kokoro_state() -> (u8, u32) {
+    let s = KO_STATE.load(std::sync::atomic::Ordering::Relaxed);
+    (if s == 0 && kokoro_ready() { 2 } else { s }, KO_PCT.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+fn ko_emit(app: &tauri::AppHandle, state: u8, percent: u32) {
+    use tauri::Emitter;
+    let _ = app.emit(
+        "kokoro-progress",
+        serde_json::json!({ "state": state, "percent": percent }),
+    );
+}
+
+/// Download the Kokoro model + voices with progress events ("kokoro-progress").
+pub async fn kokoro_prepare(app: tauri::AppHandle) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    if kokoro_ready() {
+        KO_STATE.store(2, Ordering::Relaxed);
+        ko_emit(&app, 2, 100);
+        return Ok(());
+    }
+    if KO_STATE.swap(1, Ordering::Relaxed) == 1 {
+        return Ok(()); // already running
+    }
+    KO_PCT.store(0, Ordering::Relaxed);
+    ko_emit(&app, 1, 0);
+    let dir = kokoro_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let model = kokoro_model();
+    let voices = kokoro_voices();
+    let res = async {
+        dl(
+            &app,
+            "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx",
+            &model,
+            0,
+            90,
+        )
+        .await?;
+        dl(
+            &app,
+            "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
+            &voices,
+            90,
+            100,
+        )
+        .await?;
+        Ok::<(), String>(())
+    }
+    .await;
+    match res {
+        Ok(()) => {
+            KO_STATE.store(2, Ordering::Relaxed);
+            KO_PCT.store(100, Ordering::Relaxed);
+            ko_emit(&app, 2, 100);
+            Ok(())
+        }
+        Err(e) => {
+            KO_STATE.store(3, Ordering::Relaxed);
+            ko_emit(&app, 3, KO_PCT.load(Ordering::Relaxed));
+            Err(e)
+        }
+    }
+}
+
+async fn dl(app: &tauri::AppHandle, url: &str, dest: &std::path::Path, base: u32, span: u32) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    if dest.exists() {
+        return Ok(());
+    }
+    let resp = reqwest::get(url).await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("download failed: {}", resp.status()));
+    }
+    let total = resp.content_length().unwrap_or(0).max(1);
+    let mut file = tokio::fs::File::create(dest)
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut done: u64 = 0;
+    let mut resp = resp;
+    loop {
+        let part = resp.chunk().await.map_err(|e| e.to_string())?;
+        match part {
+            Some(bytes) => {
+                tokio::io::AsyncWriteExt::write_all(&mut file, &bytes)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                done += bytes.len() as u64;
+                let pct = base + (span as u64 * done / total) as u32;
+                KO_PCT.store(pct.min(base + span), Ordering::Relaxed);
+                ko_emit(app, 1, KO_PCT.load(Ordering::Relaxed));
+            }
+            None => break,
+        }
+    }
+    Ok(())
+}
+
+/// Synthesize one sentence with Kokoro → (u16 PCM, sample rate).
+pub async fn kokoro_synth(text: &str, speed: f32) -> Result<(Vec<u16>, u32), String> {
+    if !kokoro_ready() {
+        return Err("offline voice model not downloaded yet".into());
+    }
+    let tts = KO_ONCE
+        .get_or_init(|| async {
+            let model = kokoro_model();
+            let voices = kokoro_voices();
+            kokoros::tts::koko::TTSKoko::new(&model.to_string_lossy(), &voices.to_string_lossy()).await
+        })
+        .await;
+    let f32_samples = tts
+        .tts_raw_audio(text, "en-us", "bm_george", speed, None, None, None, None)
+        .map_err(|e| format!("{e:?}"))?;
+    let pcm: Vec<u16> = f32_samples
+        .iter()
+        .map(|&f| (f.clamp(-1.0, 1.0) * i16::MAX as f32) as i16 as u16)
+        .collect();
+    Ok((pcm, 24_000))
 }

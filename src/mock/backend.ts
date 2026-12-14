@@ -140,6 +140,7 @@ function makeConfig(p: MockParams): AppConfig {
     handsFree: false,
     pushToTalkKey: "F9",
     ttsMuted: false,
+    voiceOffline: false,
     webAccess: "ask",
     overlay: { visible: true, hideFromCapture: false, x: null, y: null },
     micDeviceId: null,

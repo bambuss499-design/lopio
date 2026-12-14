@@ -303,6 +303,7 @@ function VoiceTab() {
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [sttNote, setSttNote] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ stage: string; pct: number } | null>(null);
+  const [kk, setKk] = useState<{ state: number; percent: number }>({ state: 0, percent: 0 });
 
   useEffect(() => {
     api.getVoices().then((r) => {
@@ -316,6 +317,30 @@ function VoiceTab() {
     void on("stt_progress", (p) => setProgress(p)).then((f) => (un = f));
     return () => un?.();
   }, []);
+
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    let dead = false;
+    void api
+      .kokoroStatus()
+      .then((s) => {
+        if (!dead) setKk(s);
+      })
+      .catch(() => {});
+    void on("kokoro-progress", (p) => {
+      if (!dead) setKk(p);
+    }).then((f) => (un = f));
+    return () => {
+      dead = true;
+      un?.();
+    };
+  }, []);
+
+  const prepareOffline = async () => {
+    setKk((k) => ({ ...k, state: 1, percent: 0 }));
+    const res = await api.kokoroPrepare();
+    if (!res.ok) setKk({ state: 3, percent: 0 });
+  };
 
   const preview = async (id: string) => {
     setPreviewing(id);
@@ -393,6 +418,45 @@ function VoiceTab() {
         </div>
         <Toggle on={config.ttsMuted} label="Mute replies" onChange={(v) => void patchConfig({ ttsMuted: v })} />
       </div>
+
+      <div className="row">
+        <div className="row-text">
+          <span className="row-title">Offline fallback voice</span>
+          <span className="row-desc">
+            Local Kokoro “bm_george” — replies keep speaking without internet
+          </span>
+        </div>
+        <Toggle
+          on={config.voiceOffline}
+          label="Offline voice"
+          onChange={(v) => void patchConfig({ voiceOffline: v })}
+        />
+      </div>
+
+      {config.voiceOffline && (
+        <div className="field">
+          <span className="field-label">Offline voice files</span>
+          {kk.state === 2 ? (
+            <span className="faint">Ready — Kokoro bm_george is installed.</span>
+          ) : kk.state === 1 ? (
+            <>
+              <div className="progress">
+                <div style={{ width: `${kk.percent}%` }} />
+              </div>
+              <span className="faint tabular">{kk.percent}%</span>
+            </>
+          ) : (
+            <>
+              <button className="btn" onClick={() => void prepareOffline()}>
+                Download offline voice (310 MB)
+              </button>
+              {kk.state === 3 && (
+                <span className="error-text">Download failed — check your connection and try again.</span>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       <div className="row">
         <div className="row-text">

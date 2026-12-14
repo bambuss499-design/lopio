@@ -69,6 +69,8 @@ export const api = {
   getVoices: () => call<{ voices: VoiceInfo[]; error?: string }>("get_voices"),
   previewVoice: (voiceId: string) =>
     call<{ ok: boolean; error?: string }>("preview_voice", { voiceId }),
+  kokoroStatus: () => call<{ state: number; percent: number }>("kokoro_status"),
+  kokoroPrepare: () => call<{ ok: boolean; error?: string }>("kokoro_prepare"),
   getMicDevices: () => call<MicDevice[]>("get_mic_devices"),
   micTestStart: () => call<{ ok: boolean; error?: string }>("mic_test_start"),
   micTestStop: () => call<{ ok: boolean; transcript?: string; error?: string }>("mic_test_stop"),
