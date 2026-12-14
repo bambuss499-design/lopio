@@ -124,9 +124,8 @@ jobs:
               done
             else
               {
-                grep -A6 "panicked at" cargo-test.log | sed 's/\x1b\[[0-9;]*m//g' | head -7
-                echo "DIAG release: $(ls src-tauri/target/release 2>&1 | tr '\n' ' ')"
-                echo "DIAG deps: $(ls src-tauri/target/release/deps 2>&1 | tr '\n' ' ')"
+                grep -B1 -A8 -E "^error(\[|:)" cargo-test.log | sed 's/\x1b\[[0-9;]*m//g' | head -9
+                grep -A4 "panicked at" cargo-test.log | sed 's/\x1b\[[0-9;]*m//g' | head -5
                 echo "DIAG dfbin files: $(ls "$LOCALAPPDATA"/ort.pyke.io/dfbin/*/*/ 2>/dev/null | tr '\n' ' ')"
               } | head -10 | while IFS= read -r line; do
                 echo "::error::${line}"
